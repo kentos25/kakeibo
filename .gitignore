@@ -1,0 +1,12 @@
+node_modules
+dist
+.tools
+.DS_Store
+*.local
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/captures
+android/.idea
+*.iml
