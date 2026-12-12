@@ -1,6 +1,7 @@
 import { formatMonthLabel, formatWhen, formatYen, isFutureMonth, shiftMonth } from "../data/dates.ts"
+import { canEditMonthlyAmount, FIXED_REPEAT_MESSAGE, isRepeatingSource, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import { summarizeMonth } from "../data/summary.ts"
-import type { Category, Snapshot } from "../data/types.ts"
+import type { Category, Entry, Snapshot } from "../data/types.ts"
 import { CATEGORIES, METHOD_LABEL } from "../data/types.ts"
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
   accessEnabled: boolean
   onMonth: (month: string) => void
   onCategory: (id: string, category: Category) => void
+  onAmount: (id: string, amount: number) => void
   onDelete: (id: string) => void
   onDismissHint: () => void
   onOpenSettings: () => void
@@ -24,6 +26,7 @@ export function MonthScreen({
   accessEnabled,
   onMonth,
   onCategory,
+  onAmount,
   onDelete,
   onDismissHint,
   onOpenSettings,
@@ -89,17 +92,31 @@ export function MonthScreen({
               <p className="hint">
                 {formatWhen(entry.occurredAt)} {METHOD_LABEL[entry.method]}
                 {entry.direction === "refund" ? " 返金" : ""}
+                {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
               </p>
             </div>
-            <p className={entry.direction === "refund" ? "money refund" : "money"}>
-              {entry.direction === "refund" ? `-${formatYen(entry.amount)}` : formatYen(entry.amount)}
-            </p>
+            {canEditMonthlyAmount(entry, snapshot.fixedCosts) ? (
+              <AmountField entry={entry} busy={busy} onAmount={onAmount} />
+            ) : (
+              <p className={entry.direction === "refund" ? "money refund" : "money"}>
+                {entry.direction === "refund" ? `-${formatYen(entry.amount)}` : formatYen(entry.amount)}
+              </p>
+            )}
             <label>
               <span className="sr-only">カテゴリ</span>
               <select
                 value={entry.category ?? "その他"}
                 disabled={busy}
-                onChange={(event) => onCategory(entry.id, event.target.value as Category)}
+                onChange={(event) => {
+                  const next = event.target.value as Category
+                  const current = entry.category ?? "その他"
+                  if (next === current) return
+                  if (repeatsFromFixedTag(entry, next) && !window.confirm(FIXED_REPEAT_MESSAGE)) {
+                    event.target.value = current
+                    return
+                  }
+                  onCategory(entry.id, next)
+                }}
               >
                 {CATEGORIES.map((category) => (
                   <option key={category} value={category}>
@@ -115,5 +132,28 @@ export function MonthScreen({
         ))}
       </ul>
     </section>
+  )
+}
+
+function AmountField({ entry, busy, onAmount }: { entry: Entry; busy: boolean; onAmount: (id: string, amount: number) => void }) {
+  return (
+    <label>
+      <span className="sr-only">金額</span>
+      <input
+        className="money-input"
+        inputMode="numeric"
+        defaultValue={entry.amount}
+        key={`${entry.id}:${entry.amount}`}
+        disabled={busy}
+        onBlur={(event) => {
+          const next = Number.parseInt(event.target.value.replace(/\D/g, ""), 10)
+          if (!Number.isInteger(next) || next === entry.amount || next <= 0 || next > 9_999_999) {
+            event.target.value = String(entry.amount)
+            return
+          }
+          onAmount(entry.id, next)
+        }}
+      />
+    </label>
   )
 }

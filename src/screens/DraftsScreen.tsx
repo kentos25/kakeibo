@@ -1,4 +1,5 @@
 import { formatWhen, formatYen } from "../data/dates.ts"
+import { FIXED_REPEAT_MESSAGE, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import type { Category, Snapshot } from "../data/types.ts"
 import { CATEGORIES, METHOD_LABEL } from "../data/types.ts"
 
@@ -61,7 +62,10 @@ export function DraftsScreen({ snapshot, busy, onConfirm, onDismiss, onMemo }: P
                   type="button"
                   className={draft.suggestedCategory === category ? "choice suggested" : "choice"}
                   disabled={busy}
-                  onClick={() => onConfirm(draft.id, category)}
+                  onClick={() => {
+                    if (repeatsFromFixedTag(draft, category) && !window.confirm(FIXED_REPEAT_MESSAGE)) return
+                    onConfirm(draft.id, category)
+                  }}
                 >
                   {category}
                 </button>

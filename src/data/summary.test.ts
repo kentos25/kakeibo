@@ -17,6 +17,7 @@ function entry(partial: Partial<Entry> & Pick<Entry, "amount" | "direction" | "c
     source: "manual",
     externalId: null,
     sameAmount: false,
+    fixedCustomized: false,
   }
 }
 

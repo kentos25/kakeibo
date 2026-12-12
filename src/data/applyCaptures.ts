@@ -62,6 +62,7 @@ function draftFromCapture(input: {
     source: "notification",
     externalId: input.externalId,
     sameAmount: false,
+    fixedCustomized: false,
   }
 }
 

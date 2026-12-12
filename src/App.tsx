@@ -70,9 +70,14 @@ export default function App() {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return
       refreshAccess()
-      void ingest().then((next) => {
-        if (next) setSnapshot(next)
-      }, (reason: unknown) => setError(errorMessage(reason)))
+      void ingest()
+        .catch((reason: unknown) => {
+          setError(errorMessage(reason))
+          return null
+        })
+        .then(() => repository.syncFixed())
+        .then((next) => setSnapshot(next))
+        .catch((reason: unknown) => setError(errorMessage(reason)))
     }
     document.addEventListener("visibilitychange", onVisible)
     return () => document.removeEventListener("visibilitychange", onVisible)
@@ -132,6 +137,7 @@ export default function App() {
             accessEnabled={accessEnabled}
             onMonth={setMonth}
             onCategory={(id, category) => commit(() => repository.setCategory(id, category))}
+            onAmount={(id, amount) => commit(() => repository.setAmount(id, amount))}
             onDelete={(id) => {
               if (window.confirm("この記録を削除しますか？")) commit(() => repository.remove(id))
             }}

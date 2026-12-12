@@ -194,6 +194,18 @@ main {
 
 .money.refund { color: var(--danger); }
 
+.money-input {
+  width: 7.5rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 8px 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 .methods, .choices, .keypad {
   display: grid;
   gap: 8px;

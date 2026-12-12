@@ -89,6 +89,7 @@ export function paymentsFromPayPayCsv(
       source: "csv",
       externalId,
       sameAmount: false,
+      fixedCustomized: false,
     })
     result.added += 1
   }

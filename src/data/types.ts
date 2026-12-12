@@ -10,7 +10,7 @@ export type Direction = "expense" | "refund"
 
 export type EntryStatus = "draft" | "confirmed"
 
-export type EntrySource = "manual" | "notification" | "csv"
+export type EntrySource = "manual" | "notification" | "csv" | "fixed"
 
 export type Entry = {
   id: string
@@ -26,6 +26,19 @@ export type Entry = {
   source: EntrySource
   externalId: string | null
   sameAmount: boolean
+  fixedCustomized: boolean
+}
+
+export type FixedCost = {
+  id: string
+  sourceEntryId: string
+  name: string
+  amount: number
+  method: Method
+  day: number
+  startMonth: string
+  endMonth: string | null
+  skippedMonths: string[]
 }
 
 export type MerchantRule = {
@@ -50,6 +63,7 @@ export type CapturedNotification = {
 export type Snapshot = {
   entries: Entry[]
   rules: MerchantRule[]
+  fixedCosts: FixedCost[]
   notificationHintDismissed: boolean
 }
 

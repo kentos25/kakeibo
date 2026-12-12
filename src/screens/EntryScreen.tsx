@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { formatYen } from "../data/dates.ts"
+import { FIXED_REPEAT_MESSAGE } from "../data/fixedCosts.ts"
 import type { ManualInput } from "../data/repository.ts"
 import { suggestCategory } from "../data/rules.ts"
 import type { Category, MerchantRule, Method } from "../data/types.ts"
@@ -35,6 +36,7 @@ export function EntryScreen({ rules, busy, onSave }: Props) {
 
   function save() {
     if (amount <= 0) return
+    if (category === "固定費" && !window.confirm(FIXED_REPEAT_MESSAGE)) return
     onSave({ amount, method, category, merchant }, () => {
       setAmount(0)
       setMerchant("")
