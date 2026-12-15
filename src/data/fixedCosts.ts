@@ -11,10 +11,6 @@ export function isRepeatingSource(entry: Entry, costs: FixedCost[]): boolean {
   return costs.some((cost) => cost.sourceEntryId === entry.id && cost.endMonth === null)
 }
 
-export function canEditMonthlyAmount(entry: Entry, costs: FixedCost[]): boolean {
-  return entry.source === "fixed" || costs.some((cost) => cost.sourceEntryId === entry.id)
-}
-
 export function billingDay(occurredAt: string): number {
   return Math.min(new Date(occurredAt).getDate(), 28)
 }

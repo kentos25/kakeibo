@@ -18,12 +18,18 @@ import { CATEGORIES, METHODS } from "./types.ts"
 
 const HINT_KEY = "notificationHintDismissed"
 const MERCHANT_LIMIT = 40
-const MEMO_LIMIT = 80
 
 export type ManualInput = {
   amount: number
   method: Method
   category: Category
+  merchant: string
+}
+
+export type EntryEdit = {
+  amount: number
+  method: Method
+  category: Category | null
   merchant: string
 }
 
@@ -58,12 +64,6 @@ function cleanMerchant(value: string): string {
   const merchant = value.trim()
   if (merchant.length > MERCHANT_LIMIT) fail(`店名は${MERCHANT_LIMIT}文字以内にしてください`)
   return merchant
-}
-
-function cleanMemo(value: string): string {
-  const memo = value.trim()
-  if (memo.length > MEMO_LIMIT) fail(`メモは${MEMO_LIMIT}文字以内にしてください`)
-  return memo
 }
 
 function assertMethod(method: Method): void {
@@ -166,7 +166,18 @@ async function syncInDb(db: KakeiboDatabase): Promise<void> {
   await tx.done
 }
 
+async function promoteDrafts(db: KakeiboDatabase): Promise<void> {
+  const tx = db.transaction("entries", "readwrite")
+  const entries = await tx.store.getAll()
+  for (const entry of entries) {
+    if (entry.status !== "draft") continue
+    await tx.store.put({ ...normalizeEntry(entry), status: "confirmed" })
+  }
+  await tx.done
+}
+
 async function syncedSnapshot(db: KakeiboDatabase): Promise<Snapshot> {
+  await promoteDrafts(db)
   await syncInDb(db)
   return readSnapshot(db)
 }
@@ -232,58 +243,9 @@ export const repository = {
     })
   },
 
-  confirmDraft(id: string, category: Category): Promise<Snapshot> {
+  setCategory(id: string, category: Category | null): Promise<Snapshot> {
     return enqueue(async () => {
-      assertCategory(category)
-      const db = await getDb()
-      const tx = db.transaction(["entries", "rules", "fixedCosts"], "readwrite")
-      const current = await tx.objectStore("entries").get(id)
-      if (!current || current.status !== "draft") fail("下書きが見つかりません")
-      const confirmed: Entry = { ...normalizeEntry(current), status: "confirmed", category, suggestedCategory: null }
-      await tx.objectStore("entries").put(confirmed)
-      if (confirmed.merchant && category !== "固定費") {
-        const rules = await tx.objectStore("rules").getAll()
-        for (const rule of withRule(rules, confirmed.method, confirmed.merchant, category)) {
-          await tx.objectStore("rules").put(rule)
-        }
-      }
-      if (category === "固定費" && confirmed.direction === "expense") {
-        const costStore = tx.objectStore("fixedCosts")
-        const costs = await costStore.getAll()
-        await writeCosts(costStore, costs, enrollFixedCost(costs, confirmed))
-      }
-      await tx.done
-      return syncedSnapshot(db)
-    })
-  },
-
-  dismissDraft(id: string): Promise<Snapshot> {
-    return enqueue(async () => {
-      const db = await getDb()
-      const tx = db.transaction("entries", "readwrite")
-      const entry = await tx.store.get(id)
-      if (!entry || entry.status !== "draft") fail("下書きが見つかりません")
-      await tx.store.delete(id)
-      await tx.done
-      return syncedSnapshot(db)
-    })
-  },
-
-  setDraftMemo(id: string, memo: string): Promise<Snapshot> {
-    return enqueue(async () => {
-      const db = await getDb()
-      const tx = db.transaction("entries", "readwrite")
-      const entry = await tx.store.get(id)
-      if (!entry || entry.status !== "draft") fail("下書きが見つかりません")
-      await tx.store.put({ ...normalizeEntry(entry), memo: cleanMemo(memo) })
-      await tx.done
-      return syncedSnapshot(db)
-    })
-  },
-
-  setCategory(id: string, category: Category): Promise<Snapshot> {
-    return enqueue(async () => {
-      assertCategory(category)
+      if (category) assertCategory(category)
       const db = await getDb()
       const tx = db.transaction(["entries", "rules", "fixedCosts"], "readwrite")
       const current = await tx.objectStore("entries").get(id)
@@ -292,7 +254,7 @@ export const repository = {
       const generated = entry.source === "fixed"
       const next: Entry = { ...entry, category, fixedCustomized: generated ? true : entry.fixedCustomized }
       await tx.objectStore("entries").put(next)
-      if (!generated && next.merchant && category !== "固定費") {
+      if (!generated && category && next.merchant && category !== "固定費") {
         const rules = await tx.objectStore("rules").getAll()
         for (const rule of withRule(rules, next.method, next.merchant, category)) {
           await tx.objectStore("rules").put(rule)
@@ -310,25 +272,82 @@ export const repository = {
     })
   },
 
-  setAmount(id: string, amount: number): Promise<Snapshot> {
+  updateEntry(id: string, edit: EntryEdit): Promise<Snapshot> {
     return enqueue(async () => {
-      const nextAmount = cleanAmount(amount)
+      const nextAmount = cleanAmount(edit.amount)
+      const name = cleanMerchant(edit.merchant)
+      assertMethod(edit.method)
+      if (edit.category) assertCategory(edit.category)
       const db = await getDb()
-      const tx = db.transaction(["entries", "fixedCosts"], "readwrite")
+      const tx = db.transaction(["entries", "rules", "fixedCosts"], "readwrite")
       const current = await tx.objectStore("entries").get(id)
       if (!current || current.status !== "confirmed") fail("記録が見つかりません")
       const entry = normalizeEntry(current)
       const generated = entry.source === "fixed"
-      await tx.objectStore("entries").put({
+      const edited =
+        entry.amount !== nextAmount ||
+        entry.method !== edit.method ||
+        entry.merchant !== name ||
+        entry.category !== edit.category
+      const next: Entry = {
         ...entry,
         amount: nextAmount,
-        fixedCustomized: generated ? true : entry.fixedCustomized,
-      })
+        method: edit.method,
+        merchant: name,
+        category: edit.category,
+        fixedCustomized: generated && edited ? true : entry.fixedCustomized,
+      }
+      await tx.objectStore("entries").put(next)
+      if (!generated && edit.category && name && edit.category !== "固定費") {
+        const rules = await tx.objectStore("rules").getAll()
+        for (const rule of withRule(rules, edit.method, name, edit.category)) {
+          await tx.objectStore("rules").put(rule)
+        }
+      }
+      if (!generated) {
+        const costStore = tx.objectStore("fixedCosts")
+        const costs = await costStore.getAll()
+        let updated = costs
+        if (edit.category === "固定費" && next.direction === "expense" && entry.category !== "固定費") {
+          updated = enrollFixedCost(updated, next)
+        } else if (entry.category === "固定費" && edit.category !== "固定費") {
+          updated = stopFixedCost(updated, entry.id)
+        } else {
+          updated = updated.map((cost) =>
+            cost.sourceEntryId === entry.id && cost.endMonth === null
+              ? { ...cost, name, amount: nextAmount, method: edit.method }
+              : cost,
+          )
+        }
+        await writeCosts(costStore, costs, updated)
+      }
+      await tx.done
+      return syncedSnapshot(db)
+    })
+  },
+
+  setMerchant(id: string, merchant: string): Promise<Snapshot> {
+    return enqueue(async () => {
+      const name = cleanMerchant(merchant)
+      const db = await getDb()
+      const tx = db.transaction(["entries", "rules", "fixedCosts"], "readwrite")
+      const current = await tx.objectStore("entries").get(id)
+      if (!current || current.status !== "confirmed") fail("記録が見つかりません")
+      const entry = normalizeEntry(current)
+      const generated = entry.source === "fixed"
+      const next: Entry = { ...entry, merchant: name, fixedCustomized: generated ? true : entry.fixedCustomized }
+      await tx.objectStore("entries").put(next)
+      if (!generated && name && next.category && next.category !== "固定費") {
+        const rules = await tx.objectStore("rules").getAll()
+        for (const rule of withRule(rules, next.method, name, next.category)) {
+          await tx.objectStore("rules").put(rule)
+        }
+      }
       if (!generated) {
         const costStore = tx.objectStore("fixedCosts")
         const costs = await costStore.getAll()
         const updated = costs.map((cost) =>
-          cost.sourceEntryId === entry.id && cost.endMonth === null ? { ...cost, amount: nextAmount } : cost,
+          cost.sourceEntryId === entry.id && cost.endMonth === null ? { ...cost, name } : cost,
         )
         await writeCosts(costStore, costs, updated)
       }

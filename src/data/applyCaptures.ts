@@ -2,7 +2,7 @@ import { parsePayPayNotification } from "../parse/paypayNotification.ts"
 import { PAYPAY_PACKAGE, RAKUTEN_PACKAGE } from "../parse/packages.ts"
 import { parseRakutenNotification } from "../parse/rakutenNotification.ts"
 import { suggestCategory } from "./rules.ts"
-import type { CapturedNotification, Entry, MerchantRule } from "./types.ts"
+import type { CapturedNotification, Category, Entry, MerchantRule } from "./types.ts"
 
 const SAME_AMOUNT_WINDOW_MS = 5 * 60 * 1000
 const DUPLICATE_WINDOW_MS = 2 * 60 * 1000
@@ -24,22 +24,28 @@ function flagSameAmount(entries: Entry[], added: Entry): void {
     if (other.amount !== added.amount || other.method === added.method) continue
     if (Math.abs(Date.parse(other.occurredAt) - addedTime) > SAME_AMOUNT_WINDOW_MS) continue
     added.sameAmount = true
-    if (other.status === "draft") other.sameAmount = true
+    other.sameAmount = true
   }
 }
 
-function recentCardDraft(entries: Entry[], amount: number, occurredAt: string): boolean {
+function recentCardEntry(entries: Entry[], amount: number, occurredAt: string): boolean {
   const time = Date.parse(occurredAt)
   return entries.some(
     (entry) =>
       entry.method === "card" &&
-      entry.status === "draft" &&
+      entry.source === "notification" &&
       entry.amount === amount &&
       Math.abs(Date.parse(entry.occurredAt) - time) <= DUPLICATE_WINDOW_MS,
   )
 }
 
-function draftFromCapture(input: {
+function categoryForCapture(rules: MerchantRule[], method: Entry["method"], merchant: string): Category | null {
+  const suggested = suggestCategory(rules, method, merchant)
+  if (!suggested || suggested === "固定費") return null
+  return suggested
+}
+
+function entryFromCapture(input: {
   amount: number
   direction: Entry["direction"]
   method: Entry["method"]
@@ -48,17 +54,18 @@ function draftFromCapture(input: {
   externalId: string
   rules: MerchantRule[]
 }): Entry {
+  const suggested = suggestCategory(input.rules, input.method, input.merchant)
   return {
     id: crypto.randomUUID(),
     amount: input.amount,
     direction: input.direction,
     method: input.method,
-    category: null,
-    suggestedCategory: suggestCategory(input.rules, input.method, input.merchant),
+    category: categoryForCapture(input.rules, input.method, input.merchant),
+    suggestedCategory: suggested,
     merchant: input.merchant,
     memo: "",
     occurredAt: input.occurredAt,
-    status: "draft",
+    status: "confirmed",
     source: "notification",
     externalId: input.externalId,
     sameAmount: false,
@@ -72,7 +79,7 @@ function attachRakutenDetail(entries: Entry[], amount: number, merchant: string,
     .filter(
       (entry) =>
         entry.method === "card" &&
-        entry.status === "draft" &&
+        entry.source === "notification" &&
         entry.amount === amount &&
         !entry.merchant &&
         time - Date.parse(entry.occurredAt) >= 0 &&
@@ -82,6 +89,7 @@ function attachRakutenDetail(entries: Entry[], amount: number, merchant: string,
   if (!target) return false
   target.merchant = merchant
   target.suggestedCategory = suggestCategory(rules, "card", merchant)
+  if (!target.category) target.category = categoryForCapture(rules, "card", merchant)
   return true
 }
 
@@ -95,9 +103,9 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
       if (!parsed) continue
       const externalId = parsed.externalId ?? fallbackId("paypay", parsed.amount, parsed.merchant, capture.postedAt)
       if (hasExternalId(next, externalId)) continue
-      const draft = draftFromCapture({ ...parsed, method: "paypay", externalId, rules })
-      next.push(draft)
-      flagSameAmount(next, draft)
+      const entry = entryFromCapture({ ...parsed, method: "paypay", externalId, rules })
+      next.push(entry)
+      flagSameAmount(next, entry)
       continue
     }
 
@@ -108,8 +116,8 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
       continue
     }
     const externalId = fallbackId("rakuten", parsed.amount, parsed.merchant, capture.postedAt)
-    if (hasExternalId(next, externalId) || recentCardDraft(next, parsed.amount, parsed.occurredAt)) continue
-    const draft = draftFromCapture({
+    if (hasExternalId(next, externalId) || recentCardEntry(next, parsed.amount, parsed.occurredAt)) continue
+    const entry = entryFromCapture({
       amount: parsed.amount,
       direction: "expense",
       method: "card",
@@ -118,8 +126,8 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
       externalId,
       rules,
     })
-    next.push(draft)
-    flagSameAmount(next, draft)
+    next.push(entry)
+    flagSameAmount(next, entry)
   }
 
   return next

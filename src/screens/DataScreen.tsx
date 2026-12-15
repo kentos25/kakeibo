@@ -18,7 +18,11 @@ export function DataScreen({ busy, native, accessEnabled, onOpenSettings, onImpo
       <div className="card">
         <h2>通知</h2>
         {native ? (
-          <p>{accessEnabled ? "PayPayと楽天カードの通知を下書きにできます。" : "通知へのアクセスはまだオフです。"}</p>
+          <p>
+            {accessEnabled
+              ? "PayPayと楽天カードの支払いは、今月の支出に入ります。分類が空のものは未分類と出します。"
+              : "通知へのアクセスはまだオフです。"}
+          </p>
         ) : (
           <p>通知の自動取り込みは、Androidアプリで使えます。この画面では手入力とCSVが使えます。</p>
         )}
@@ -59,7 +63,7 @@ export function DataScreen({ busy, native, accessEnabled, onOpenSettings, onImpo
       <div className="card">
         <h2>書き出し</h2>
         <p className="hint">確定した記録をCSVにします。機種変更のときに使ってください。アプリを消すと、この中のデータも消えます。</p>
-        <button type="button" className="primary" disabled={busy} onClick={onExport}>
+        <button type="button" className="export" disabled={busy} onClick={onExport}>
           CSVを書き出す
         </button>
       </div>

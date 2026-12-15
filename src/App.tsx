@@ -1,23 +1,56 @@
 import { useCallback, useEffect, useState } from "react"
-import { monthKey } from "./data/dates.ts"
+import { formatMonthLabel, isFutureMonth, monthKey, shiftMonth } from "./data/dates.ts"
 import { exportCsv } from "./data/exportCsv.ts"
 import { repository } from "./data/repository.ts"
 import type { Snapshot } from "./data/types.ts"
 import { saveCsv } from "./native/exportFile.ts"
 import { drainNotifications, listenForCaptures, notificationAccessEnabled, onAndroid, openNotificationSettings } from "./native/notifications.ts"
 import { DataScreen } from "./screens/DataScreen.tsx"
-import { DraftsScreen } from "./screens/DraftsScreen.tsx"
 import { EntryScreen } from "./screens/EntryScreen.tsx"
 import { MonthScreen } from "./screens/MonthScreen.tsx"
 
 const TABS = [
   { id: "month", label: "今月" },
-  { id: "drafts", label: "下書き" },
   { id: "entry", label: "入力" },
   { id: "data", label: "データ" },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
+
+function TabGlyph({ id }: { id: TabId }) {
+  const common = {
+    className: "tab-icon",
+    viewBox: "0 0 24 24",
+    "aria-hidden": true as const,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  }
+  if (id === "month") {
+    return (
+      <svg {...common}>
+        <path fillRule="evenodd" d="M12 1.3 23 10.9h-3.4v11.4H4.4V10.9H1Zm-2.7 21v-6.3h5.5v6.3Z" />
+      </svg>
+    )
+  }
+  if (id === "entry") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="10" />
+        <path className="tab-cut" d="M12 8v8M8 12h8" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common} className="tab-icon tab-gear">
+      <path className="tab-line" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      <circle className="tab-line" cx="12" cy="12" r="3" />
+      <path className="tab-fill" fillRule="evenodd" d="M10.02 5.18 10.28 2.56h3.44l.26 2.62 1.44.6 2.04-1.68 2.44 2.44-1.68 2.04.6 1.44 2.62.26v3.44l-2.62.26-.6 1.44 1.68 2.04-2.44 2.44-2.04-1.68-1.44.6-.26 2.62h-3.44l-.26-2.62-1.44-.6-2.04 1.68-2.44-2.44 1.68-2.04-.6-1.44-2.62-.26v-3.44l2.62-.26.6-1.44-1.68-2.04 2.44-2.44 2.04 1.68zM8.9 12a3.1 3.1 0 1 0 6.2 0 3.1 3.1 0 1 0-6.2 0z" />
+    </svg>
+  )
+}
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof Error && reason.message) return reason.message
@@ -105,7 +138,7 @@ export default function App() {
   const commit = useCallback((work: () => Promise<Snapshot>) => {
     setBusy(true)
     setError(null)
-    work().then(
+    return work().then(
       (next) => {
         setSnapshot(next)
         setBusy(false)
@@ -113,17 +146,25 @@ export default function App() {
       (reason: unknown) => {
         setError(errorMessage(reason))
         setBusy(false)
+        throw reason
       },
     )
   }, [])
 
-  const draftCount = snapshot?.entries.filter((entry) => entry.status === "draft").length ?? 0
+  const uncategorizedCount = snapshot?.entries.filter((entry) => entry.category === null).length ?? 0
 
   return (
     <div className="app">
       <header>
-        <p className="eyebrow">このスマホの中だけ</p>
-        <h1>家計簿</h1>
+        <div className="month-bar">
+          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="前の月">
+            ◀
+          </button>
+          <h1>{formatMonthLabel(month)}</h1>
+          <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isFutureMonth(shiftMonth(month, 1))} aria-label="次の月">
+            ▶
+          </button>
+        </div>
       </header>
       <main>
         {error ? <p className="error" role="alert">{error}</p> : null}
@@ -135,33 +176,37 @@ export default function App() {
             busy={busy}
             native={native}
             accessEnabled={accessEnabled}
-            onMonth={setMonth}
             onCategory={(id, category) => commit(() => repository.setCategory(id, category))}
-            onAmount={(id, amount) => commit(() => repository.setAmount(id, amount))}
+            onAmount={(id, amount) => {
+              const entry = snapshot.entries.find((item) => item.id === id)
+              if (!entry) return
+              void commit(() =>
+                repository.updateEntry(id, {
+                  amount,
+                  method: entry.method,
+                  merchant: entry.merchant,
+                  category: entry.category,
+                }),
+              )
+            }}
+            onUpdate={(id, edit) => commit(() => repository.updateEntry(id, edit))}
             onDelete={(id) => {
-              if (window.confirm("この記録を削除しますか？")) commit(() => repository.remove(id))
+              if (!window.confirm("この記録を削除しますか？")) return false
+              void commit(() => repository.remove(id))
+              return true
             }}
             onDismissHint={() => commit(() => repository.dismissNotificationHint())}
             onOpenSettings={() => {
               void openNotificationSettings()
             }}
-          />
-        ) : null}
-        {snapshot && tab === "drafts" ? (
-          <DraftsScreen
-            snapshot={snapshot}
-            busy={busy}
-            onConfirm={(id, category) => commit(() => repository.confirmDraft(id, category))}
-            onDismiss={(id) => {
-              if (window.confirm("この下書きを破棄しますか？")) commit(() => repository.dismissDraft(id))
-            }}
-            onMemo={(id, memo) => commit(() => repository.setDraftMemo(id, memo))}
+            onEntry={() => setTab("entry")}
           />
         ) : null}
         {snapshot && tab === "entry" ? (
           <EntryScreen
             rules={snapshot.rules}
             busy={busy}
+            onHome={() => setTab("month")}
             onSave={(input, saved) => {
               setBusy(true)
               setError(null)
@@ -213,9 +258,15 @@ export default function App() {
       </main>
       <nav>
         {TABS.map((item) => (
-          <button key={item.id} type="button" aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}>
-            {item.label}
-            {item.id === "drafts" && draftCount > 0 ? <span className="badge">{draftCount}</span> : null}
+          <button
+            key={item.id}
+            type="button"
+            aria-label={item.id === "month" && uncategorizedCount > 0 ? `今月 ${uncategorizedCount}` : item.label}
+            aria-current={tab === item.id ? "page" : undefined}
+            onClick={() => setTab(item.id)}
+          >
+            <TabGlyph id={item.id} />
+            {item.id === "month" && uncategorizedCount > 0 ? <span className="badge">{uncategorizedCount}</span> : null}
           </button>
         ))}
       </nav>

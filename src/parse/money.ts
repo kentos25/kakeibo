@@ -1,5 +1,3 @@
-const MAX_DIGITS = 7
-
 export function normalizeDigits(value: string): string {
   return value
     .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
@@ -22,17 +20,4 @@ export function parseYen(value: string): number | null {
 export function fieldAfter(text: string, label: string): string {
   const match = text.match(new RegExp(`${label}\\s*[:：]\\s*([^\\n]+)`))
   return match?.[1]?.trim() ?? ""
-}
-
-export function pushDigits(current: number, digits: string): number {
-  const base = current === 0 ? "" : String(current)
-  const next = `${base}${digits}`.replace(/^0+/, "")
-  if (!next) return 0
-  if (next.length > MAX_DIGITS) return current
-  return Number(next)
-}
-
-export function backspaceDigits(current: number): number {
-  const text = String(current).slice(0, -1)
-  return text ? Number(text) : 0
 }

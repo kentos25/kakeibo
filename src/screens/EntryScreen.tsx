@@ -1,21 +1,21 @@
 import { useState } from "react"
-import { formatYen } from "../data/dates.ts"
 import { FIXED_REPEAT_MESSAGE } from "../data/fixedCosts.ts"
 import type { ManualInput } from "../data/repository.ts"
 import { suggestCategory } from "../data/rules.ts"
 import type { Category, MerchantRule, Method } from "../data/types.ts"
-import { CATEGORIES, METHOD_LABEL, METHODS } from "../data/types.ts"
-import { backspaceDigits, pushDigits } from "../parse/money.ts"
+import { CATEGORIES, isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
+import { normalizeDigits } from "../parse/money.ts"
 
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "消す"] as const
+const MAX_AMOUNT_DIGITS = 7
 
 type Props = {
   rules: MerchantRule[]
   busy: boolean
+  onHome: () => void
   onSave: (input: ManualInput, saved: () => void) => void
 }
 
-export function EntryScreen({ rules, busy, onSave }: Props) {
+export function EntryScreen({ rules, busy, onHome, onSave }: Props) {
   const [amount, setAmount] = useState(0)
   const [method, setMethod] = useState<Method>("cash")
   const [category, setCategory] = useState<Category>("食費")
@@ -32,6 +32,12 @@ export function EntryScreen({ rules, busy, onSave }: Props) {
     setMerchant(value)
     const suggested = suggestCategory(rules, method, value)
     if (suggested) setCategory(suggested)
+  }
+
+  function changeAmount(value: string) {
+    setSaved(false)
+    const digits = normalizeDigits(value).replace(/\D/g, "").replace(/^0+/, "").slice(0, MAX_AMOUNT_DIGITS)
+    setAmount(digits ? Number(digits) : 0)
   }
 
   function save() {
@@ -53,52 +59,63 @@ export function EntryScreen({ rules, busy, onSave }: Props) {
           save()
         }}
       >
-        <div role="group" aria-label="支払い方法" className="methods">
-          {METHODS.map((item) => (
-            <button key={item} type="button" aria-pressed={method === item} onClick={() => chooseMethod(item)}>
-              {METHOD_LABEL[item]}
-            </button>
-          ))}
-        </div>
-        <p className="amount" aria-live="polite">
-          {formatYen(amount)}
-        </p>
-        <div className="keypad">
-          {KEYS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setSaved(false)
-                if (key === "消す") setAmount((current) => backspaceDigits(current))
-                else setAmount((current) => pushDigits(current, key))
-              }}
-            >
-              {key}
-            </button>
-          ))}
-        </div>
         <label className="field">
-          店名（空でも記録できます）
+          支払い
+          <select
+            value={method}
+            onChange={(event) => {
+              const next = event.target.value
+              if ((METHODS as readonly string[]).includes(next)) chooseMethod(next as Method)
+            }}
+          >
+            {METHODS.map((item) => (
+              <option key={item} value={item}>
+                {METHOD_LABEL[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          金額
+          <input
+            inputMode="numeric"
+            value={amount === 0 ? "" : String(amount)}
+            onChange={(event) => changeAmount(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          店名
           <input value={merchant} maxLength={40} onChange={(event) => changeMerchant(event.target.value)} />
         </label>
-        <div role="group" aria-label="カテゴリ" className="choices">
-          {CATEGORIES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={category === item ? "choice selected" : "choice"}
-              aria-pressed={category === item}
-              onClick={() => setCategory(item)}
+        <label className="field">
+          分類
+          <span className="cat-dot" data-category={category}>
+            <select
+              value={category}
+              onChange={(event) => {
+                const next = event.target.value
+                if (isCategory(next)) setCategory(next)
+              }}
             >
-              {item}
-            </button>
-          ))}
-        </div>
+              {CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
         <button type="submit" className="primary" disabled={busy || amount <= 0}>
           記録する
         </button>
-        {saved ? <p className="hint" role="status">記録しました</p> : null}
+        {saved ? (
+          <div className="saved-note">
+            <p className="hint" role="status">記録しました</p>
+            <button type="button" className="home-check" onClick={onHome}>
+              ←ホーム画面を確認
+            </button>
+          </div>
+        ) : null}
       </form>
     </section>
   )
