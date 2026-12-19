@@ -14,13 +14,6 @@
   --danger: #8f2d2d;
   --close: #a89e90;
   --mark: #d32f2f;
-  --cat-food: #e15a2b;
-  --cat-daily: #8fb339;
-  --cat-transit: #f0c230;
-  --cat-social: #d63d78;
-  --cat-hobby: #a3473a;
-  --cat-fixed: #e09a1a;
-  --cat-other: #7b8490;
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-height: 1.5;
   font-size: 16px;
@@ -42,13 +35,6 @@
     --danger: #ffb4b4;
     --close: #c8c0b6;
     --mark: #ff5c5c;
-    --cat-food: var(--fill);
-    --cat-daily: var(--fill);
-    --cat-transit: var(--fill);
-    --cat-social: var(--fill);
-    --cat-hobby: var(--fill);
-    --cat-fixed: var(--fill);
-    --cat-other: var(--fill);
   }
 }
 
@@ -288,25 +274,10 @@ main {
   overflow: hidden;
 }
 
-.track[data-category="食費"],
-.entries li[data-category="食費"] { --cat: var(--cat-food); }
-.track[data-category="日用品"],
-.entries li[data-category="日用品"] { --cat: var(--cat-daily); }
-.track[data-category="交通"],
-.entries li[data-category="交通"] { --cat: var(--cat-transit); }
-.track[data-category="交際"],
-.entries li[data-category="交際"] { --cat: var(--cat-social); }
-.track[data-category="趣味"],
-.entries li[data-category="趣味"] { --cat: var(--cat-hobby); }
-.track[data-category="固定費"],
-.entries li[data-category="固定費"] { --cat: var(--cat-fixed); }
-.track[data-category="その他"],
-.entries li[data-category="その他"] { --cat: var(--cat-other); }
-
 .track span {
   display: block;
   height: 100%;
-  background: var(--cat, var(--fill));
+  background: var(--accent);
 }
 
 .track.open span { background: var(--bar-open); }
@@ -315,11 +286,6 @@ main {
   position: relative;
   display: grid;
   gap: 8px;
-}
-
-.entries li[data-category]:not([data-category=""]) {
-  border-left-width: 4px;
-  border-left-color: var(--cat);
 }
 
 .same-amount {
@@ -365,50 +331,10 @@ main {
   pointer-events: none;
 }
 
-.cat-dot,
-.entry-category[data-category] {
-  --dot: transparent;
-}
-
-.cat-dot[data-category="食費"],
-.entry-category[data-category="食費"] { --dot: var(--cat-food); }
-.cat-dot[data-category="日用品"],
-.entry-category[data-category="日用品"] { --dot: var(--cat-daily); }
-.cat-dot[data-category="交通"],
-.entry-category[data-category="交通"] { --dot: var(--cat-transit); }
-.cat-dot[data-category="交際"],
-.entry-category[data-category="交際"] { --dot: var(--cat-social); }
-.cat-dot[data-category="趣味"],
-.entry-category[data-category="趣味"] { --dot: var(--cat-hobby); }
-.cat-dot[data-category="固定費"],
-.entry-category[data-category="固定費"] { --dot: var(--cat-fixed); }
-.cat-dot[data-category="その他"],
-.entry-category[data-category="その他"] { --dot: var(--cat-other); }
-
 .field .cat-dot {
   display: block;
   position: relative;
   min-width: 0;
-}
-
-.cat-dot[data-category]:not([data-category=""])::before,
-.entry-category[data-category]:not([data-category=""])::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dot);
-  transform: translateY(-50%);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.cat-dot[data-category]:not([data-category=""]) select,
-.entry-category[data-category]:not([data-category=""]) select {
-  padding-left: 22px;
 }
 
 .entry-head {
