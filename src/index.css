@@ -286,6 +286,7 @@ main {
   position: relative;
   display: grid;
   gap: 8px;
+  padding: 10px 12px;
 }
 
 .same-amount {
@@ -295,11 +296,22 @@ main {
   line-height: 1.4;
 }
 
-.entry-line {
+.entry-row {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
+  overflow: hidden;
+}
+
+.entry-when {
+  flex: 0 1 auto;
+  min-width: 3.5rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .entries li .money,
@@ -307,11 +319,44 @@ main {
 .entries li .money-input {
   flex: none;
   margin-left: auto;
+  font-size: 0.9375rem;
 }
 
 .entries li .entry-category {
   flex: none;
   position: relative;
+}
+
+.entries li .entry-category select {
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 4px;
+  font-size: 0.75rem;
+}
+
+@media (min-width: 520px) {
+  .entries li {
+    padding: 14px;
+  }
+
+  .entry-row {
+    gap: 8px;
+  }
+
+  .entry-when {
+    font-size: inherit;
+  }
+
+  .entries li .entry-category select {
+    padding: 2px 6px;
+    font-size: 0.8125rem;
+  }
+
+  .entries li .money,
+  .entries li .money-edit,
+  .entries li .money-input {
+    font-size: inherit;
+  }
 }
 
 .entry-category.needs-tag select {
@@ -337,24 +382,12 @@ main {
   min-width: 0;
 }
 
-.entry-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-
-.entry-head .hint {
-  min-width: 0;
-}
-
 .entry-edit-open {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  width: 44px;
+  justify-content: center;
+  width: 28px;
   height: 28px;
   padding: 0;
   border: 0;
@@ -366,7 +399,6 @@ main {
   width: 18px;
   height: 18px;
   display: block;
-  margin-right: -2px;
 }
 
 .edit-dialog {
@@ -456,9 +488,10 @@ main {
 }
 
 .entry-title {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   margin: 0;
   min-width: 0;
+  max-width: 42%;
   overflow: hidden;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -477,13 +510,14 @@ main {
   border: 0;
   background: transparent;
   padding: 0;
-  line-height: inherit;
+  height: 28px;
+  line-height: 28px;
   text-align: right;
 }
 
 .money-input {
   width: 7.5rem;
-  height: 1.5em;
+  height: 28px;
   border: 0;
   border-radius: 0;
   background: transparent;

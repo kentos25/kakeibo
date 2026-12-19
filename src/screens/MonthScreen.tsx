@@ -116,17 +116,12 @@ export function MonthScreen({
         {history.map((entry) => (
           <li key={entry.id} data-category={entry.category ?? ""}>
             {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
-            <div className="entry-head">
-              <p className="hint">
+            <div className="entry-row">
+              <p className="hint entry-when">
                 {formatWhen(entry.occurredAt)} {METHOD_LABEL[entry.method]}
                 {entry.direction === "refund" ? " 返金" : ""}
                 {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
               </p>
-              <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
-                <PencilIcon />
-              </button>
-            </div>
-            <div className="entry-line">
               <p className="entry-title">{entryTitle(entry)}</p>
               <label className={entry.category ? "entry-category" : "entry-category needs-tag"} data-category={entry.category ?? ""}>
                 <span className="sr-only">カテゴリ</span>
@@ -152,6 +147,9 @@ export function MonthScreen({
                 </select>
               </label>
               <AmountField entry={entry} busy={busy} onAmount={onAmount} />
+              <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
+                <PencilIcon />
+              </button>
             </div>
           </li>
         ))}
