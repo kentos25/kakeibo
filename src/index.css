@@ -286,7 +286,7 @@ main {
   position: relative;
   display: grid;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 10px 8px;
 }
 
 .same-amount {
@@ -300,17 +300,56 @@ main {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
   overflow: hidden;
 }
 
+@media (max-width: 399px) {
+  .entry-row {
+    gap: 6px;
+  }
+}
+
 .entry-when {
-  flex: 0 1 auto;
-  min-width: 3.5rem;
-  overflow: hidden;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
   font-size: 0.75rem;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.entry-date,
+.entry-clock {
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 519px) {
+  .entry-when {
+    align-items: stretch;
+  }
+
+  .entry-date,
+  .entry-clock {
+    width: 5ch;
+  }
+}
+
+.entry-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.entry-method {
+  flex: none;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -340,11 +379,19 @@ main {
   }
 
   .entry-row {
-    gap: 8px;
+    gap: 12px;
   }
 
   .entry-when {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.35em;
     font-size: inherit;
+    line-height: inherit;
+  }
+
+  .entry-method {
+    font-size: 0.8125rem;
   }
 
   .entries li .entry-category select {
@@ -488,10 +535,9 @@ main {
 }
 
 .entry-title {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   margin: 0;
   min-width: 0;
-  max-width: 42%;
   overflow: hidden;
   font-weight: 700;
   text-overflow: ellipsis;

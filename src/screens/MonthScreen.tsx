@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { formatWhen, formatYen } from "../data/dates.ts"
+import { formatClock, formatDay, formatWhen, formatYen } from "../data/dates.ts"
 import { FIXED_REPEAT_MESSAGE, isRepeatingSource, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import type { EntryEdit } from "../data/repository.ts"
 import { HISTORY_SORT_LABEL, HISTORY_SORTS, sortHistory, summarizeMonth, type HistorySort } from "../data/summary.ts"
@@ -118,11 +118,17 @@ export function MonthScreen({
             {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
             <div className="entry-row">
               <p className="hint entry-when">
-                {formatWhen(entry.occurredAt)} {METHOD_LABEL[entry.method]}
-                {entry.direction === "refund" ? " 返金" : ""}
-                {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
+                <span className="entry-date">{formatDay(entry.occurredAt)}</span>
+                <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
               </p>
-              <p className="entry-title">{entryTitle(entry)}</p>
+              <div className="entry-main">
+                <p className="entry-title">{entryTitle(entry)}</p>
+                <span className="hint entry-method">
+                  {METHOD_LABEL[entry.method]}
+                  {entry.direction === "refund" ? " 返金" : ""}
+                  {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
+                </span>
+              </div>
               <label className={entry.category ? "entry-category" : "entry-category needs-tag"} data-category={entry.category ?? ""}>
                 <span className="sr-only">カテゴリ</span>
                 <select

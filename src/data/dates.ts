@@ -21,13 +21,22 @@ export function formatYen(amount: number): string {
   return `${amount.toLocaleString("ja-JP")}円`
 }
 
-export function formatWhen(iso: string): string {
+export function formatDay(iso: string): string {
   const date = new Date(iso)
-  const month = date.getMonth() + 1
-  const day = date.getDate()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return `${month}/${day}`
+}
+
+export function formatClock(iso: string): string {
+  const date = new Date(iso)
   const hours = String(date.getHours()).padStart(2, "0")
   const minutes = String(date.getMinutes()).padStart(2, "0")
-  return `${month}/${day} ${hours}:${minutes}`
+  return `${hours}:${minutes}`
+}
+
+export function formatWhen(iso: string): string {
+  return `${formatDay(iso)} ${formatClock(iso)}`
 }
 
 export function formatDateTime(iso: string): string {
