@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { formatClock, formatDay, formatYen } from "../data/dates.ts"
 import { FIXED_REPEAT_MESSAGE, isRepeatingSource, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import type { EntryEdit } from "../data/repository.ts"
@@ -96,10 +96,12 @@ export function MonthScreen({
         {bars.map((item) => (
           <li key={item.key}>
             <span className="bar-label">{item.label}</span>
-            <span className={item.open ? "track open" : "track"} data-category={item.open ? undefined : item.key} aria-hidden="true">
-              <span style={{ width: `${(Math.abs(item.net) / widest) * 100}%` }} />
-            </span>
-            <strong><Yen amount={item.net} /></strong>
+            <BarTrack
+              open={item.open}
+              category={item.open ? undefined : item.key}
+              fill={(Math.abs(item.net) / widest) * 100}
+              amount={item.net}
+            />
           </li>
         ))}
       </ul>
@@ -452,6 +454,48 @@ function EntryEditor({
       </div>
     </form>
     </div>
+  )
+}
+
+function BarTrack({
+  open,
+  category,
+  fill,
+  amount,
+}: {
+  open: boolean
+  category?: string
+  fill: number
+  amount: number
+}) {
+  const trackRef = useRef<HTMLSpanElement>(null)
+  const amountRef = useRef<HTMLElement>(null)
+  const [onFill, setOnFill] = useState(false)
+
+  useLayoutEffect(() => {
+    const track = trackRef.current
+    const amountEl = amountRef.current
+    if (!track || !amountEl) return
+
+    const update = () => {
+      const fillEl = track.querySelector(".bar-fill")
+      if (!(fillEl instanceof HTMLElement)) return
+      setOnFill(!open && amountEl.getBoundingClientRect().right + 4 <= fillEl.getBoundingClientRect().right)
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(track)
+    return () => observer.disconnect()
+  }, [amount, fill, open])
+
+  return (
+    <span ref={trackRef} className={open ? "track open" : "track"} data-category={category}>
+      <span className="bar-fill" style={{ width: `${fill}%` }} aria-hidden="true" />
+      <strong ref={amountRef} className={onFill ? "on-fill" : undefined}>
+        <Yen amount={amount} />
+      </strong>
+    </span>
   )
 }
 

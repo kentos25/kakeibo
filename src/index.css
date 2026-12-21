@@ -311,45 +311,54 @@ main {
 }
 
 .bars {
-  grid-template-columns: 3em minmax(0, 1fr) auto;
-  column-gap: 8px;
-  align-items: center;
+  gap: 8px;
 }
 
 .bars li {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
 }
 
 .bar-label {
   display: inline-block;
   width: 3em;
-  text-align: justify;
-  text-align-last: justify;
 }
 
 .bars strong {
-  text-align: right;
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bars strong.on-fill {
+  color: var(--on-accent);
 }
 
 .track {
+  position: relative;
   display: block;
-  height: 8px;
+  height: 28px;
   border-radius: 999px;
   background: var(--chip);
   overflow: hidden;
 }
 
-.track span {
+.bar-fill {
   display: block;
   height: 100%;
   background: var(--accent);
 }
 
-.track.open span { background: var(--bar-open); }
+.track.open .bar-fill { background: var(--bar-open); }
 
 .entries li {
   position: relative;
