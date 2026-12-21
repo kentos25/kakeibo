@@ -83,7 +83,7 @@ main {
 
 .entry-form { gap: 20px; }
 
-.card, .banner, .entries li {
+.card, .banner, .history-card {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -145,12 +145,17 @@ main {
   line-height: 1;
 }
 
+.history-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .history-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 20px;
 }
 
 .history-title {
@@ -248,6 +253,10 @@ main {
   gap: 10px;
 }
 
+.entries {
+  gap: 0;
+}
+
 .bars {
   grid-template-columns: 3em minmax(0, 1fr) auto;
   column-gap: 8px;
@@ -293,7 +302,11 @@ main {
   position: relative;
   display: grid;
   gap: 8px;
-  padding: 10px 8px;
+  padding: 10px 0;
+}
+
+.entries li + li {
+  border-top: 1px solid var(--line);
 }
 
 .same-amount {
@@ -389,7 +402,7 @@ main {
 
 @media (min-width: 520px) {
   .entries li {
-    padding: 14px;
+    padding: 12px 0;
   }
 
   .entry-row {

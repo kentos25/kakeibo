@@ -88,68 +88,72 @@ export function MonthScreen({
         ))}
       </ul>
 
-      <div className="history-bar">
-        <div className="history-title">
-          <h2>記録</h2>
-          <button type="button" className="history-add" aria-label="入力画面へ" onClick={onEntry}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 8v8M8 12h8" />
-            </svg>
-          </button>
+      <div className="history-card">
+        <div className="history-bar">
+          <div className="history-title">
+            <h2>記録</h2>
+            <button type="button" className="history-add" aria-label="入力画面へ" onClick={onEntry}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 8v8M8 12h8" />
+              </svg>
+            </button>
+          </div>
+          {summary.items.length > 0 ? (
+            <label>
+              <span className="sr-only">並べ替え</span>
+              <select value={historySort} onChange={(event) => setHistorySort(event.target.value as HistorySort)}>
+                {HISTORY_SORTS.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {HISTORY_SORT_LABEL[mode]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
+        {summary.items.length === 0 ? <p className="empty">この月の支出はまだありません</p> : null}
         {summary.items.length > 0 ? (
-          <label>
-            <span className="sr-only">並べ替え</span>
-            <select value={historySort} onChange={(event) => setHistorySort(event.target.value as HistorySort)}>
-              {HISTORY_SORTS.map((mode) => (
-                <option key={mode} value={mode}>
-                  {HISTORY_SORT_LABEL[mode]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ul className="entries">
+            {history.map((entry) => (
+              <li key={entry.id} data-category={entry.category ?? ""}>
+                {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
+                <div className="entry-row">
+                  <p className="hint entry-when">
+                    <span className="entry-date">{formatDay(entry.occurredAt)}</span>
+                    <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
+                  </p>
+                  <div className="entry-main">
+                    <button
+                      type="button"
+                      className={entry.category ? "entry-title" : "entry-title needs-tag"}
+                      disabled={busy}
+                      aria-label={`分類 ${entry.category ?? "未分類"}`}
+                      onClick={() => setPickingId(entry.id)}
+                    >
+                      {entry.category ?? "未分類"}
+                    </button>
+                    <p className="hint entry-sub">
+                      <span>
+                        {METHOD_LABEL[entry.method]}
+                        {entry.direction === "refund" ? " 返金" : ""}
+                        {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
+                      </span>
+                      {entry.merchant ? <span className="entry-merchant">{entry.merchant}</span> : null}
+                    </p>
+                  </div>
+                  <p className={entry.direction === "refund" ? "money refund" : "money"}>
+                    <Yen amount={entry.direction === "refund" ? -entry.amount : entry.amount} />
+                  </p>
+                  <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
+                    <PencilIcon />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
-      {summary.items.length === 0 ? <p className="empty">この月の支出はまだありません</p> : null}
-      <ul className="entries">
-        {history.map((entry) => (
-          <li key={entry.id} data-category={entry.category ?? ""}>
-            {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
-            <div className="entry-row">
-              <p className="hint entry-when">
-                <span className="entry-date">{formatDay(entry.occurredAt)}</span>
-                <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
-              </p>
-              <div className="entry-main">
-                <button
-                  type="button"
-                  className={entry.category ? "entry-title" : "entry-title needs-tag"}
-                  disabled={busy}
-                  aria-label={`分類 ${entry.category ?? "未分類"}`}
-                  onClick={() => setPickingId(entry.id)}
-                >
-                  {entry.category ?? "未分類"}
-                </button>
-                <p className="hint entry-sub">
-                  <span>
-                    {METHOD_LABEL[entry.method]}
-                    {entry.direction === "refund" ? " 返金" : ""}
-                    {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
-                  </span>
-                  {entry.merchant ? <span className="entry-merchant">{entry.merchant}</span> : null}
-                </p>
-              </div>
-              <p className={entry.direction === "refund" ? "money refund" : "money"}>
-                <Yen amount={entry.direction === "refund" ? -entry.amount : entry.amount} />
-              </p>
-              <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
-                <PencilIcon />
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
       {picking ? (
         <CategoryPicker
           entry={picking}
