@@ -7,6 +7,8 @@ import type { Category, Entry, Method, Snapshot } from "../data/types.ts"
 import { CATEGORIES, isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
 import { normalizeDigits } from "../parse/money.ts"
 
+const HISTORY_PAGE_SIZE = 8
+
 type Props = {
   snapshot: Snapshot
   month: string
@@ -44,11 +46,25 @@ export function MonthScreen({
   const widest = Math.max(...bars.map((item) => Math.abs(item.net)), 1)
   const showHint = !snapshot.notificationHintDismissed && !(native && accessEnabled)
   const [historySort, setHistorySort] = useState<HistorySort>("newest")
+  const [historyPage, setHistoryPage] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [pickingId, setPickingId] = useState<string | null>(null)
   const history = sortHistory(summary.items, historySort)
+  const pageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE))
+  const page = Math.min(historyPage, pageCount - 1)
+  const pageItems = history.slice(page * HISTORY_PAGE_SIZE, (page + 1) * HISTORY_PAGE_SIZE)
+  const openBefore = history.slice(0, page * HISTORY_PAGE_SIZE).some((entry) => entry.category === null)
+  const openAfter = history.slice((page + 1) * HISTORY_PAGE_SIZE).some((entry) => entry.category === null)
   const editing = snapshot.entries.find((entry) => entry.id === editingId) ?? null
   const picking = snapshot.entries.find((entry) => entry.id === pickingId) ?? null
+
+  useEffect(() => {
+    setHistoryPage(0)
+  }, [month, historySort])
+
+  useEffect(() => {
+    setHistoryPage((current) => Math.min(current, pageCount - 1))
+  }, [pageCount])
 
   return (
     <section className="panel">
@@ -102,7 +118,13 @@ export function MonthScreen({
           {summary.items.length > 0 ? (
             <label>
               <span className="sr-only">並べ替え</span>
-              <select value={historySort} onChange={(event) => setHistorySort(event.target.value as HistorySort)}>
+              <select
+                value={historySort}
+                onChange={(event) => {
+                  setHistorySort(event.target.value as HistorySort)
+                  setHistoryPage(0)
+                }}
+              >
                 {HISTORY_SORTS.map((mode) => (
                   <option key={mode} value={mode}>
                     {HISTORY_SORT_LABEL[mode]}
@@ -115,7 +137,7 @@ export function MonthScreen({
         {summary.items.length === 0 ? <p className="empty">この月の支出はまだありません</p> : null}
         {summary.items.length > 0 ? (
           <ul className="entries">
-            {history.map((entry) => (
+            {pageItems.map((entry) => (
               <li key={entry.id} data-category={entry.category ?? ""}>
                 {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
                 <div className="entry-row">
@@ -152,6 +174,31 @@ export function MonthScreen({
               </li>
             ))}
           </ul>
+        ) : null}
+        {history.length > HISTORY_PAGE_SIZE ? (
+          <div className="history-pager">
+            <button
+              type="button"
+              className={openBefore ? "needs-tag" : undefined}
+              disabled={page === 0}
+              aria-label={openBefore ? "前へ 未分類あり" : "前へ"}
+              onClick={() => setHistoryPage(page - 1)}
+            >
+              前へ
+            </button>
+            <p>
+              {page + 1} / {pageCount}
+            </p>
+            <button
+              type="button"
+              className={openAfter ? "needs-tag" : undefined}
+              disabled={page >= pageCount - 1}
+              aria-label={openAfter ? "次へ 未分類あり" : "次へ"}
+              onClick={() => setHistoryPage(page + 1)}
+            >
+              次へ
+            </button>
+          </div>
         ) : null}
       </div>
       {picking ? (
