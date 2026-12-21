@@ -106,103 +106,101 @@ export function MonthScreen({
         ))}
       </ul>
 
-      <div className="history-card">
-        <div className="history-bar">
-          <div className="history-title">
-            <h2>記録</h2>
-            <button type="button" className="history-add" aria-label="入力画面へ" onClick={onEntry}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M12 8v8M8 12h8" />
-              </svg>
-            </button>
-          </div>
-          {summary.items.length > 0 ? (
-            <label>
-              <span className="sr-only">並べ替え</span>
-              <select
-                value={historySort}
-                onChange={(event) => {
-                  setHistorySort(event.target.value as HistorySort)
-                  setHistoryPage(0)
-                }}
-              >
-                {HISTORY_SORTS.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {HISTORY_SORT_LABEL[mode]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+      <div className="history-bar">
+        <div className="history-title">
+          <h2>記録</h2>
+          <button type="button" className="history-add" aria-label="入力画面へ" onClick={onEntry}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 8v8M8 12h8" />
+            </svg>
+          </button>
         </div>
-        {summary.items.length === 0 ? <p className="empty">この月の支出はまだありません</p> : null}
         {summary.items.length > 0 ? (
-          <ul className="entries">
-            {pageItems.map((entry) => (
-              <li key={entry.id} data-category={entry.category ?? ""}>
-                {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
-                <div className="entry-row">
-                  <p className="hint entry-when">
-                    <span className="entry-date">{formatDay(entry.occurredAt)}</span>
-                    <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
-                  </p>
-                  <div className="entry-main">
-                    <button
-                      type="button"
-                      className={entry.category ? "entry-title" : "entry-title needs-tag"}
-                      disabled={busy}
-                      aria-label={`分類 ${entry.category ?? "未分類"}`}
-                      onClick={() => setPickingId(entry.id)}
-                    >
-                      {entry.category ?? "未分類"}
-                    </button>
-                    <p className="hint entry-sub">
-                      <span>
-                        {METHOD_LABEL[entry.method]}
-                        {entry.direction === "refund" ? " 返金" : ""}
-                        {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
-                      </span>
-                      {entry.merchant ? <span className="entry-merchant">{entry.merchant}</span> : null}
-                    </p>
-                  </div>
-                  <p className={entry.direction === "refund" ? "money refund" : "money"}>
-                    <Yen amount={entry.direction === "refund" ? -entry.amount : entry.amount} />
-                  </p>
-                  <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
-                    <PencilIcon />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {history.length > HISTORY_PAGE_SIZE ? (
-          <div className="history-pager">
-            <button
-              type="button"
-              className={openBefore ? "needs-tag" : undefined}
-              disabled={page === 0}
-              aria-label={openBefore ? "前へ 未分類あり" : "前へ"}
-              onClick={() => setHistoryPage(page - 1)}
+          <label>
+            <span className="sr-only">並べ替え</span>
+            <select
+              value={historySort}
+              onChange={(event) => {
+                setHistorySort(event.target.value as HistorySort)
+                setHistoryPage(0)
+              }}
             >
-              前へ
-            </button>
-            <p>
-              {page + 1} / {pageCount}
-            </p>
-            <button
-              type="button"
-              className={openAfter ? "needs-tag" : undefined}
-              disabled={page >= pageCount - 1}
-              aria-label={openAfter ? "次へ 未分類あり" : "次へ"}
-              onClick={() => setHistoryPage(page + 1)}
-            >
-              次へ
-            </button>
-          </div>
+              {HISTORY_SORTS.map((mode) => (
+                <option key={mode} value={mode}>
+                  {HISTORY_SORT_LABEL[mode]}
+                </option>
+              ))}
+            </select>
+          </label>
         ) : null}
       </div>
+      {summary.items.length === 0 ? <p className="empty">この月の支出はまだありません</p> : null}
+      {summary.items.length > 0 ? (
+        <ul className="entries">
+          {pageItems.map((entry) => (
+            <li key={entry.id} data-category={entry.category ?? ""}>
+              {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
+              <div className="entry-row">
+                <p className="hint entry-when">
+                  <span className="entry-date">{formatDay(entry.occurredAt)}</span>
+                  <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
+                </p>
+                <div className="entry-main">
+                  <button
+                    type="button"
+                    className={entry.category ? "entry-title" : "entry-title needs-tag"}
+                    disabled={busy}
+                    aria-label={`分類 ${entry.category ?? "未分類"}`}
+                    onClick={() => setPickingId(entry.id)}
+                  >
+                    {entry.category ?? "未分類"}
+                  </button>
+                  <p className="hint entry-sub">
+                    <span>
+                      {METHOD_LABEL[entry.method]}
+                      {entry.direction === "refund" ? " 返金" : ""}
+                      {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
+                    </span>
+                    {entry.merchant ? <span className="entry-merchant">{entry.merchant}</span> : null}
+                  </p>
+                </div>
+                <p className={entry.direction === "refund" ? "money refund" : "money"}>
+                  <Yen amount={entry.direction === "refund" ? -entry.amount : entry.amount} />
+                </p>
+                <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
+                  <PencilIcon />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {history.length > HISTORY_PAGE_SIZE ? (
+        <div className="history-pager">
+          <button
+            type="button"
+            className={openBefore ? "needs-tag" : undefined}
+            disabled={page === 0}
+            aria-label={openBefore ? "前へ 未分類あり" : "前へ"}
+            onClick={() => setHistoryPage(page - 1)}
+          >
+            前へ
+          </button>
+          <p>
+            {page + 1} / {pageCount}
+          </p>
+          <button
+            type="button"
+            className={openAfter ? "needs-tag" : undefined}
+            disabled={page >= pageCount - 1}
+            aria-label={openAfter ? "次へ 未分類あり" : "次へ"}
+            onClick={() => setHistoryPage(page + 1)}
+          >
+            次へ
+          </button>
+        </div>
+      ) : null}
       {picking ? (
         <CategoryPicker
           entry={picking}

@@ -14,6 +14,13 @@
   --danger: #8f2d2d;
   --close: #a89e90;
   --mark: #d32f2f;
+  --cat-food: #eea48c;
+  --cat-daily: #7ec9b0;
+  --cat-transit: #86bfe6;
+  --cat-social: #eba0c4;
+  --cat-hobby: #b8a4de;
+  --cat-fixed: #ebc97a;
+  --cat-other: #a8b6c4;
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-height: 1.5;
   font-size: 16px;
@@ -35,6 +42,13 @@
     --danger: #ffb4b4;
     --close: #c8c0b6;
     --mark: #ff5c5c;
+    --cat-food: var(--fill);
+    --cat-daily: var(--fill);
+    --cat-transit: var(--fill);
+    --cat-social: var(--fill);
+    --cat-hobby: var(--fill);
+    --cat-fixed: var(--fill);
+    --cat-other: var(--fill);
   }
 }
 
@@ -83,7 +97,7 @@ main {
 
 .entry-form { gap: 20px; }
 
-.card, .banner, .history-card {
+.card, .banner, .entries li {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -145,17 +159,12 @@ main {
   line-height: 1;
 }
 
-.history-card {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 .history-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-top: 20px;
 }
 
 .history-title {
@@ -306,10 +315,6 @@ main {
   gap: 10px;
 }
 
-.entries {
-  gap: 0;
-}
-
 .bars {
   gap: 8px;
 }
@@ -340,7 +345,7 @@ main {
 }
 
 .bars strong.on-fill {
-  color: var(--on-accent);
+  color: var(--ink);
 }
 
 .track {
@@ -352,10 +357,25 @@ main {
   overflow: hidden;
 }
 
+.track[data-category="食費"],
+.entries li[data-category="食費"] { --cat: var(--cat-food); }
+.track[data-category="日用品"],
+.entries li[data-category="日用品"] { --cat: var(--cat-daily); }
+.track[data-category="交通"],
+.entries li[data-category="交通"] { --cat: var(--cat-transit); }
+.track[data-category="交際"],
+.entries li[data-category="交際"] { --cat: var(--cat-social); }
+.track[data-category="趣味"],
+.entries li[data-category="趣味"] { --cat: var(--cat-hobby); }
+.track[data-category="固定費"],
+.entries li[data-category="固定費"] { --cat: var(--cat-fixed); }
+.track[data-category="その他"],
+.entries li[data-category="その他"] { --cat: var(--cat-other); }
+
 .bar-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--cat, var(--accent));
 }
 
 .track.open .bar-fill { background: var(--bar-open); }
@@ -364,11 +384,12 @@ main {
   position: relative;
   display: grid;
   gap: 8px;
-  padding: 10px 0;
+  padding: 10px 8px;
 }
 
-.entries li + li {
-  border-top: 1px solid var(--line);
+.entries li[data-category]:not([data-category=""]) {
+  border-left-width: 4px;
+  border-left-color: var(--cat);
 }
 
 .same-amount {
@@ -464,7 +485,7 @@ main {
 
 @media (min-width: 520px) {
   .entries li {
-    padding: 12px 0;
+    padding: 14px;
   }
 
   .entry-row {
