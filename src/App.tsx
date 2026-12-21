@@ -177,18 +177,6 @@ export default function App() {
             native={native}
             accessEnabled={accessEnabled}
             onCategory={(id, category) => commit(() => repository.setCategory(id, category))}
-            onAmount={(id, amount) => {
-              const entry = snapshot.entries.find((item) => item.id === id)
-              if (!entry) return
-              void commit(() =>
-                repository.updateEntry(id, {
-                  amount,
-                  method: entry.method,
-                  merchant: entry.merchant,
-                  category: entry.category,
-                }),
-              )
-            }}
             onUpdate={(id, edit) => commit(() => repository.updateEntry(id, edit))}
             onDelete={(id) => {
               if (!window.confirm("この記録を削除しますか？")) return false

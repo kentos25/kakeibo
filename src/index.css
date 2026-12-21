@@ -249,7 +249,7 @@ main {
 }
 
 .bars {
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 3em minmax(0, 1fr) auto;
   column-gap: 8px;
   align-items: center;
 }
@@ -259,6 +259,13 @@ main {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
+}
+
+.bar-label {
+  display: inline-block;
+  width: 3em;
+  text-align: justify;
+  text-align-last: justify;
 }
 
 .bars strong {
@@ -341,36 +348,43 @@ main {
 
 .entry-main {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   min-width: 0;
   flex: 1 1 auto;
+  height: calc(0.75rem * 1.25 * 2);
 }
 
-.entry-method {
+.entry-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-width: 0;
+  height: calc(0.75rem * 1.25);
+  font-size: 0.6875rem;
+  line-height: calc(0.75rem * 1.25);
+}
+
+.entry-sub span:first-child {
   flex: none;
-  font-size: 0.75rem;
+}
+
+.entry-merchant {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.entries li .money,
-.entries li .money-edit,
-.entries li .money-input {
+.entries li .money {
   flex: none;
+  width: 7.5rem;
   margin-left: auto;
   font-size: 0.9375rem;
-}
-
-.entries li .entry-category {
-  flex: none;
-  position: relative;
-}
-
-.entries li .entry-category select {
-  height: 28px;
-  min-height: 28px;
-  padding: 2px 4px;
-  font-size: 0.75rem;
+  line-height: 28px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 @media (min-width: 520px) {
@@ -390,37 +404,20 @@ main {
     line-height: inherit;
   }
 
-  .entry-method {
-    font-size: 0.8125rem;
+  .entry-main {
+    height: auto;
+    gap: 2px;
   }
 
-  .entries li .entry-category select {
-    padding: 2px 6px;
+  .entry-sub {
+    height: auto;
     font-size: 0.8125rem;
+    line-height: inherit;
   }
 
-  .entries li .money,
-  .entries li .money-edit,
-  .entries li .money-input {
+  .entries li .money {
     font-size: inherit;
   }
-}
-
-.entry-category.needs-tag select {
-  color: var(--muted);
-}
-
-.entry-category.needs-tag::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--mark);
-  box-shadow: 0 0 0 2px var(--card);
-  pointer-events: none;
 }
 
 .field .cat-dot {
@@ -473,15 +470,25 @@ main {
 
 .edit-dialog-bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.edit-dialog-heading {
+  min-width: 0;
+}
+
+.edit-dialog-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
 }
 
 .edit-dialog-close {
   flex: none;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-end;
   width: 44px;
   height: 44px;
@@ -495,7 +502,6 @@ main {
   width: 18px;
   height: 18px;
   display: block;
-  margin-top: 3px;
   margin-right: -1px;
 }
 
@@ -535,13 +541,84 @@ main {
 }
 
 .entry-title {
-  flex: 0 1 auto;
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
   margin: 0;
-  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   overflow: hidden;
   font-weight: 700;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.entry-title.needs-tag {
+  color: var(--muted);
+  padding-right: 10px;
+}
+
+.entry-title.needs-tag::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mark);
+  pointer-events: none;
+}
+
+@media (max-width: 519px) {
+  .entry-title {
+    height: calc(0.75rem * 1.25);
+    line-height: calc(0.75rem * 1.25);
+    font-size: 0.9375rem;
+  }
+}
+
+.category-picker {
+  display: grid;
+  gap: 12px;
+  width: min(100%, calc(40rem - 16px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.category-picker-note {
+  margin: 0;
+  color: var(--mark);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.category-picker-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.category-pick {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 0 12px;
+}
+
+.category-pick.current {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.yen {
+  font-size: 0.7em;
 }
 
 .money {
@@ -551,27 +628,6 @@ main {
 }
 
 .money.refund { color: var(--danger); }
-
-.money-edit {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  height: 28px;
-  line-height: 28px;
-  text-align: right;
-}
-
-.money-input {
-  width: 7.5rem;
-  height: 28px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
 
 
 .field, .file {

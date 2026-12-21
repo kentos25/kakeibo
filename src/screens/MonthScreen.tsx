@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react"
-import { formatClock, formatDay, formatWhen, formatYen } from "../data/dates.ts"
+import { useEffect, useState } from "react"
+import { formatClock, formatDay, formatYen } from "../data/dates.ts"
 import { FIXED_REPEAT_MESSAGE, isRepeatingSource, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import type { EntryEdit } from "../data/repository.ts"
 import { HISTORY_SORT_LABEL, HISTORY_SORTS, sortHistory, summarizeMonth, type HistorySort } from "../data/summary.ts"
@@ -14,7 +14,6 @@ type Props = {
   native: boolean
   accessEnabled: boolean
   onCategory: (id: string, category: Category | null) => void
-  onAmount: (id: string, amount: number) => void
   onUpdate: (id: string, edit: EntryEdit) => Promise<void>
   onDelete: (id: string) => boolean
   onDismissHint: () => void
@@ -29,7 +28,6 @@ export function MonthScreen({
   native,
   accessEnabled,
   onCategory,
-  onAmount,
   onUpdate,
   onDelete,
   onDismissHint,
@@ -47,8 +45,10 @@ export function MonthScreen({
   const showHint = !snapshot.notificationHintDismissed && !(native && accessEnabled)
   const [historySort, setHistorySort] = useState<HistorySort>("newest")
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [pickingId, setPickingId] = useState<string | null>(null)
   const history = sortHistory(summary.items, historySort)
   const editing = snapshot.entries.find((entry) => entry.id === editingId) ?? null
+  const picking = snapshot.entries.find((entry) => entry.id === pickingId) ?? null
 
   return (
     <section className="panel">
@@ -72,18 +72,18 @@ export function MonthScreen({
 
       <p className="total">
         <span>総支出</span>
-        <strong>{formatYen(summary.net)}</strong>
+        <strong><Yen amount={summary.net} /></strong>
       </p>
       {summary.refund > 0 ? <p className="hint">返金 {formatYen(summary.refund)} を引いています</p> : null}
 
       <ul className="bars">
         {bars.map((item) => (
           <li key={item.key}>
-            <span>{item.label}</span>
+            <span className="bar-label">{item.label}</span>
             <span className={item.open ? "track open" : "track"} data-category={item.open ? undefined : item.key} aria-hidden="true">
               <span style={{ width: `${(Math.abs(item.net) / widest) * 100}%` }} />
             </span>
-            <strong>{formatYen(item.net)}</strong>
+            <strong><Yen amount={item.net} /></strong>
           </li>
         ))}
       </ul>
@@ -122,37 +122,27 @@ export function MonthScreen({
                 <span className="entry-clock">{formatClock(entry.occurredAt)}</span>
               </p>
               <div className="entry-main">
-                <p className="entry-title">{entryTitle(entry)}</p>
-                <span className="hint entry-method">
-                  {METHOD_LABEL[entry.method]}
-                  {entry.direction === "refund" ? " 返金" : ""}
-                  {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
-                </span>
-              </div>
-              <label className={entry.category ? "entry-category" : "entry-category needs-tag"} data-category={entry.category ?? ""}>
-                <span className="sr-only">カテゴリ</span>
-                <select
-                  value={entry.category ?? ""}
+                <button
+                  type="button"
+                  className={entry.category ? "entry-title" : "entry-title needs-tag"}
                   disabled={busy}
-                  onChange={(event) => {
-                    const next = event.target.value === "" ? null : (event.target.value as Category)
-                    if (next === entry.category) return
-                    if (next && repeatsFromFixedTag(entry, next) && !window.confirm(FIXED_REPEAT_MESSAGE)) {
-                      event.target.value = entry.category ?? ""
-                      return
-                    }
-                    onCategory(entry.id, next)
-                  }}
+                  aria-label={`分類 ${entry.category ?? "未分類"}`}
+                  onClick={() => setPickingId(entry.id)}
                 >
-                  <option value="">未分類</option>
-                  {CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <AmountField entry={entry} busy={busy} onAmount={onAmount} />
+                  {entry.category ?? "未分類"}
+                </button>
+                <p className="hint entry-sub">
+                  <span>
+                    {METHOD_LABEL[entry.method]}
+                    {entry.direction === "refund" ? " 返金" : ""}
+                    {entry.source === "fixed" || isRepeatingSource(entry, snapshot.fixedCosts) ? " 毎月" : ""}
+                  </span>
+                  {entry.merchant ? <span className="entry-merchant">{entry.merchant}</span> : null}
+                </p>
+              </div>
+              <p className={entry.direction === "refund" ? "money refund" : "money"}>
+                <Yen amount={entry.direction === "refund" ? -entry.amount : entry.amount} />
+              </p>
               <button type="button" className="entry-edit-open" aria-label="編集" disabled={busy} onClick={() => setEditingId(entry.id)}>
                 <PencilIcon />
               </button>
@@ -160,10 +150,25 @@ export function MonthScreen({
           </li>
         ))}
       </ul>
+      {picking ? (
+        <CategoryPicker
+          entry={picking}
+          busy={busy}
+          onCancel={() => setPickingId(null)}
+          onPick={(category) => {
+            if (category === picking.category) {
+              setPickingId(null)
+              return
+            }
+            if (category && repeatsFromFixedTag(picking, category) && !window.confirm(FIXED_REPEAT_MESSAGE)) return
+            onCategory(picking.id, category)
+            setPickingId(null)
+          }}
+        />
+      ) : null}
       {editing ? (
         <EntryEditor
           entry={editing}
-          repeating={editing.source === "fixed" || isRepeatingSource(editing, snapshot.fixedCosts)}
           busy={busy}
           onCancel={() => setEditingId(null)}
           onDelete={() => {
@@ -173,6 +178,75 @@ export function MonthScreen({
         />
       ) : null}
     </section>
+  )
+}
+
+function CategoryPicker({
+  entry,
+  busy,
+  onCancel,
+  onPick,
+}: {
+  entry: Entry
+  busy: boolean
+  onCancel: () => void
+  onPick: (category: Category | null) => void
+}) {
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [])
+
+  return (
+    <div
+      className="edit-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="category-picker-title"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !busy) onCancel()
+      }}
+    >
+      <div className="category-picker">
+        <div className="edit-dialog-bar">
+          <div className="edit-dialog-heading">
+            <h2 id="category-picker-title">分類</h2>
+          </div>
+          <button type="button" className="edit-dialog-close" aria-label="閉じる" disabled={busy} onClick={onCancel}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m8.5 8.5 7 7" />
+              <path d="m15.5 8.5-7 7" />
+            </svg>
+          </button>
+        </div>
+        {entry.category ? null : <p className="category-picker-note">まだ分類されていません。分類を選んでください。</p>}
+        <div className="category-picker-list">
+          <button
+            type="button"
+            className={entry.category ? "category-pick" : "category-pick current"}
+            disabled={busy}
+            onClick={() => onPick(null)}
+          >
+            未分類
+          </button>
+          {CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={entry.category === category ? "category-pick current" : "category-pick"}
+              disabled={busy}
+              onClick={() => onPick(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -187,14 +261,12 @@ function PencilIcon() {
 
 function EntryEditor({
   entry,
-  repeating,
   busy,
   onCancel,
   onDelete,
   onSave,
 }: {
   entry: Entry
-  repeating: boolean
   busy: boolean
   onCancel: () => void
   onDelete: () => void
@@ -239,7 +311,7 @@ function EntryEditor({
       className="edit-dialog"
       role="dialog"
       aria-modal="true"
-      aria-label="記録を編集"
+      aria-labelledby="entry-edit-title"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !busy) onCancel()
       }}
@@ -252,11 +324,9 @@ function EntryEditor({
       }}
     >
       <div className="edit-dialog-bar">
-        <p className="hint">
-          {formatWhen(entry.occurredAt)}
-          {entry.direction === "refund" ? " 返金" : ""}
-          {repeating ? " 毎月" : ""}
-        </p>
+        <div className="edit-dialog-heading">
+          <h2 id="entry-edit-title">編集</h2>
+        </div>
         <button type="button" className="edit-dialog-close" aria-label="閉じる" disabled={busy} onClick={onCancel}>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
             <circle cx="12" cy="12" r="9" />
@@ -334,68 +404,12 @@ function EntryEditor({
   )
 }
 
-function entryTitle(entry: Entry): string {
-  if (entry.method === "card" && !entry.merchant) return "楽天カードの通知には、使った直後は店名が入りません。"
-  return entry.merchant || "店名なし"
-}
-
-function formatEntryYen(entry: Entry): string {
-  const yen = formatYen(entry.amount)
-  return entry.direction === "refund" ? `-${yen}` : yen
-}
-
-function AmountField({ entry, busy, onAmount }: { entry: Entry; busy: boolean; onAmount: (id: string, amount: number) => void }) {
-  const [editing, setEditing] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const closed = useRef(false)
-
-  function finish(value: string) {
-    if (closed.current) return
-    closed.current = true
-    const next = Number.parseInt(value.replace(/\D/g, ""), 10)
-    if (Number.isInteger(next) && next !== entry.amount && next > 0 && next <= 9_999_999) onAmount(entry.id, next)
-    setEditing(false)
-  }
-
-  useEffect(() => {
-    if (!editing) return
-    const close = (event: PointerEvent) => {
-      const target = event.target
-      if (target instanceof Node && inputRef.current?.contains(target)) return
-      finish(inputRef.current?.value ?? "")
-    }
-    document.addEventListener("pointerdown", close)
-    return () => document.removeEventListener("pointerdown", close)
-  }, [editing, entry.amount, entry.id, onAmount])
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        className={entry.direction === "refund" ? "money money-edit refund" : "money money-edit"}
-        disabled={busy}
-        onClick={() => {
-          closed.current = false
-          setEditing(true)
-        }}
-      >
-        {formatEntryYen(entry)}
-      </button>
-    )
-  }
+function Yen({ amount }: { amount: number }) {
   return (
-    <input
-      ref={inputRef}
-      className="money-input"
-      aria-label="金額"
-      inputMode="numeric"
-      defaultValue={entry.amount}
-      autoFocus
-      disabled={busy}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur()
-      }}
-      onBlur={(event) => finish(event.target.value)}
-    />
+    <>
+      {amount < 0 ? "-" : ""}
+      {Math.abs(amount).toLocaleString("ja-JP")}
+      <span className="yen">円</span>
+    </>
   )
 }
