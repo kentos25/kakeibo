@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { categoryColor, categoryName, fixedCategoryId, isFixedCategory, sortCategories } from "../data/categories.ts"
 import { formatClock, formatDay, formatYen } from "../data/dates.ts"
 import { FIXED_REPEAT_MESSAGE, isRepeatingSource, repeatsFromFixedTag } from "../data/fixedCosts.ts"
 import type { EntryEdit } from "../data/repository.ts"
 import { HISTORY_SORT_LABEL, HISTORY_SORTS, sortHistory, summarizeMonth, type HistorySort } from "../data/summary.ts"
-import type { Category, Entry, Method, Snapshot } from "../data/types.ts"
-import { CATEGORIES, isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
+import type { Category, CategoryTag, Entry, Method, Snapshot } from "../data/types.ts"
+import { isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
 import { normalizeDigits } from "../parse/money.ts"
 
 const HISTORY_PAGE_SIZE = 8
@@ -36,12 +37,19 @@ export function MonthScreen({
   onOpenSettings,
   onEntry,
 }: Props) {
-  const summary = summarizeMonth(snapshot.entries, month)
+  const categories = sortCategories(snapshot.categories)
+  const summary = summarizeMonth(snapshot.entries, month, categories)
   const bars = [
     ...(summary.uncategorizedNet !== 0
-      ? [{ key: "未分類", label: "未分類", net: summary.uncategorizedNet, open: true }]
+      ? [{ key: "未分類", label: "未分類", net: summary.uncategorizedNet, open: true, color: undefined as string | undefined }]
       : []),
-    ...summary.categories.map((item) => ({ key: item.category, label: item.category, net: item.net, open: false })),
+    ...summary.categories.map((item) => ({
+      key: item.category,
+      label: categoryName(categories, item.category),
+      net: item.net,
+      open: false,
+      color: categoryColor(categories, item.category),
+    })),
   ].sort((a, b) => Number(a.open) - Number(b.open) || b.net - a.net)
   const widest = Math.max(...bars.map((item) => Math.abs(item.net)), 1)
   const showHint = !snapshot.notificationHintDismissed && !(native && accessEnabled)
@@ -49,7 +57,7 @@ export function MonthScreen({
   const [historyPage, setHistoryPage] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [pickingId, setPickingId] = useState<string | null>(null)
-  const history = sortHistory(summary.items, historySort)
+  const history = sortHistory(summary.items, historySort, categories)
   const pageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE))
   const page = Math.min(historyPage, pageCount - 1)
   const pageItems = history.slice(page * HISTORY_PAGE_SIZE, (page + 1) * HISTORY_PAGE_SIZE)
@@ -99,6 +107,7 @@ export function MonthScreen({
             <BarTrack
               open={item.open}
               category={item.open ? undefined : item.key}
+              color={item.color}
               fill={(Math.abs(item.net) / widest) * 100}
               amount={item.net}
             />
@@ -139,7 +148,11 @@ export function MonthScreen({
       {summary.items.length > 0 ? (
         <ul className="entries">
           {pageItems.map((entry) => (
-            <li key={entry.id} data-category={entry.category ?? ""}>
+            <li
+              key={entry.id}
+              data-category={entry.category ?? ""}
+              style={entry.category ? { ["--cat-color" as string]: categoryColor(categories, entry.category) } : undefined}
+            >
               {entry.sameAmount ? <p className="same-amount">同じ金額の通知が、別の支払い方法でも届いています。</p> : null}
               <div className="entry-row">
                 <p className="hint entry-when">
@@ -151,10 +164,10 @@ export function MonthScreen({
                     type="button"
                     className={entry.category ? "entry-title" : "entry-title needs-tag"}
                     disabled={busy}
-                    aria-label={`分類 ${entry.category ?? "未分類"}`}
+                    aria-label={`分類 ${categoryName(categories, entry.category)}`}
                     onClick={() => setPickingId(entry.id)}
                   >
-                    {entry.category ?? "未分類"}
+                    {categoryName(categories, entry.category)}
                   </button>
                   <p className="hint entry-sub">
                     <span>
@@ -204,6 +217,7 @@ export function MonthScreen({
       {picking ? (
         <CategoryPicker
           entry={picking}
+          categories={categories}
           busy={busy}
           onCancel={() => setPickingId(null)}
           onPick={(category) => {
@@ -211,7 +225,7 @@ export function MonthScreen({
               setPickingId(null)
               return
             }
-            if (category && repeatsFromFixedTag(picking, category) && !window.confirm(FIXED_REPEAT_MESSAGE)) return
+            if (category && repeatsFromFixedTag(picking, category, fixedCategoryId(categories)) && !window.confirm(FIXED_REPEAT_MESSAGE)) return
             onCategory(picking.id, category)
             setPickingId(null)
           }}
@@ -220,6 +234,7 @@ export function MonthScreen({
       {editing ? (
         <EntryEditor
           entry={editing}
+          categories={categories}
           busy={busy}
           onCancel={() => setEditingId(null)}
           onDelete={() => {
@@ -234,11 +249,13 @@ export function MonthScreen({
 
 function CategoryPicker({
   entry,
+  categories,
   busy,
   onCancel,
   onPick,
 }: {
   entry: Entry
+  categories: CategoryTag[]
   busy: boolean
   onCancel: () => void
   onPick: (category: Category | null) => void
@@ -284,15 +301,15 @@ function CategoryPicker({
           >
             未分類
           </button>
-          {CATEGORIES.map((category) => (
+          {categories.map((category) => (
             <button
-              key={category}
+              key={category.id}
               type="button"
-              className={entry.category === category ? "category-pick current" : "category-pick"}
+              className={entry.category === category.id ? "category-pick current" : "category-pick"}
               disabled={busy}
-              onClick={() => onPick(category)}
+              onClick={() => onPick(category.id)}
             >
-              {category}
+              {category.name}
             </button>
           ))}
         </div>
@@ -312,12 +329,14 @@ function PencilIcon() {
 
 function EntryEditor({
   entry,
+  categories,
   busy,
   onCancel,
   onDelete,
   onSave,
 }: {
   entry: Entry
+  categories: CategoryTag[]
   busy: boolean
   onCancel: () => void
   onDelete: () => void
@@ -344,9 +363,10 @@ function EntryEditor({
   function save() {
     if (amount <= 0) return
     if (
-      category === "固定費" &&
-      entry.category !== "固定費" &&
-      repeatsFromFixedTag(entry, "固定費") &&
+      isFixedCategory(categories, category) &&
+      !isFixedCategory(categories, entry.category) &&
+      category &&
+      repeatsFromFixedTag(entry, category, fixedCategoryId(categories)) &&
       !window.confirm(FIXED_REPEAT_MESSAGE)
     ) {
       return
@@ -418,19 +438,23 @@ function EntryEditor({
       </label>
       <label className="field">
         分類
-        <span className="cat-dot" data-category={category ?? ""}>
+        <span
+          className="cat-dot"
+          data-category={category ?? ""}
+          style={category ? { ["--cat-color" as string]: categoryColor(categories, category) } : undefined}
+        >
           <select
             value={category ?? ""}
             disabled={busy}
             onChange={(event) => {
               const next = event.target.value
-              setCategory(next === "" ? null : isCategory(next) ? next : category)
+              setCategory(next === "" ? null : isCategory(next, categories) ? next : category)
             }}
           >
             <option value="">未分類</option>
-            {CATEGORIES.map((item) => (
-              <option key={item} value={item}>
-                {item}
+            {categories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
               </option>
             ))}
           </select>
@@ -458,11 +482,13 @@ function EntryEditor({
 function BarTrack({
   open,
   category,
+  color,
   fill,
   amount,
 }: {
   open: boolean
   category?: string
+  color?: string
   fill: number
   amount: number
 }) {
@@ -488,7 +514,12 @@ function BarTrack({
   }, [amount, fill, open])
 
   return (
-    <span ref={trackRef} className={open ? "track open" : "track"} data-category={category}>
+    <span
+      ref={trackRef}
+      className={open ? "track open" : "track"}
+      data-category={category}
+      style={color ? { ["--cat-color" as string]: color } : undefined}
+    >
       <span className="bar-fill" style={{ width: `${fill}%` }} aria-hidden="true" />
       <strong ref={amountRef} className={onFill ? "on-fill" : undefined}>
         <Yen amount={amount} />

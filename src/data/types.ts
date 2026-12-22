@@ -1,6 +1,16 @@
 export const CATEGORIES = ["食費", "日用品", "交通", "交際", "趣味", "固定費", "その他"] as const
 
-export type Category = (typeof CATEGORIES)[number]
+export type Category = string
+
+export type CategoryRole = "fixed"
+
+export type CategoryTag = {
+  id: string
+  name: string
+  color: string
+  order: number
+  role?: CategoryRole
+}
 
 export const METHODS = ["paypay", "cash", "card"] as const
 
@@ -64,6 +74,7 @@ export type Snapshot = {
   entries: Entry[]
   rules: MerchantRule[]
   fixedCosts: FixedCost[]
+  categories: CategoryTag[]
   notificationHintDismissed: boolean
 }
 
@@ -79,6 +90,6 @@ export const METHOD_LABEL: Record<Method, string> = {
   card: "楽天カード",
 }
 
-export function isCategory(value: string): value is Category {
-  return (CATEGORIES as readonly string[]).includes(value)
+export function isCategory(value: string, categories: CategoryTag[]): boolean {
+  return categories.some((category) => category.id === value)
 }

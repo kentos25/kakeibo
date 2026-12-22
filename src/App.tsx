@@ -155,18 +155,20 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
-        <div className="month-bar">
-          <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="前の月">
-            ◀
-          </button>
-          <h1>{formatMonthLabel(month)}</h1>
-          <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isFutureMonth(shiftMonth(month, 1))} aria-label="次の月">
-            ▶
-          </button>
-        </div>
-      </header>
-      <main>
+      {tab === "data" ? null : (
+        <header>
+          <div className="month-bar">
+            <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="前の月">
+              ◀
+            </button>
+            <h1>{formatMonthLabel(month)}</h1>
+            <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} disabled={isFutureMonth(shiftMonth(month, 1))} aria-label="次の月">
+              ▶
+            </button>
+          </div>
+        </header>
+      )}
+      <main className={tab === "data" ? "data-main" : undefined}>
         {error ? <p className="error" role="alert">{error}</p> : null}
         {!snapshot ? <p className="loading">読み込み中です</p> : null}
         {snapshot && tab === "month" ? (
@@ -193,6 +195,7 @@ export default function App() {
         {snapshot && tab === "entry" ? (
           <EntryScreen
             rules={snapshot.rules}
+            categories={snapshot.categories}
             busy={busy}
             onHome={() => setTab("month")}
             onSave={(input, saved) => {
@@ -217,6 +220,7 @@ export default function App() {
             busy={busy}
             native={native}
             accessEnabled={accessEnabled}
+            categories={snapshot.categories}
             onOpenSettings={() => {
               void openNotificationSettings()
             }}
@@ -237,10 +241,13 @@ export default function App() {
             }}
             onExport={() => {
               const today = monthKey(new Date())
-              void saveCsv(`kakeibo-${today}.csv`, exportCsv(snapshot.entries)).catch((reason: unknown) => {
+              void saveCsv(`kakeibo-${today}.csv`, exportCsv(snapshot.entries, snapshot.categories)).catch((reason: unknown) => {
                 setError(errorMessage(reason))
               })
             }}
+            onAddCategory={(name) => commit(() => repository.addCategory(name))}
+            onRenameCategory={(id, name) => commit(() => repository.renameCategory(id, name))}
+            onRemoveCategory={(id) => commit(() => repository.removeCategory(id))}
           />
         ) : null}
       </main>

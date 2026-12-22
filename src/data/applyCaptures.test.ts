@@ -38,6 +38,16 @@ describe("applyCaptures", () => {
     expect(next.find((entry) => entry.externalId === "rent")?.category).toBeNull()
   })
 
+  it("leaves a renamed fixed-cost rule empty", () => {
+    const rent = capture(PAYPAY_PACKAGE, "取引が完了しました。\n金額：80000円\n取引番号：rent\n店舗名：家賃", 1_700_000_000_000)
+    const next = applyCaptures([], [{ id: "paypay:家賃", method: "paypay", merchant: "家賃", category: "fixed-1" }], [rent], [
+      { id: "食費", name: "食費", color: "#eea48c", order: 0 },
+      { id: "fixed-1", name: "毎月", color: "#ebc97a", order: 1, role: "fixed" },
+    ])
+    expect(next[0]?.category).toBeNull()
+    expect(next[0]?.suggestedCategory).toBe("fixed-1")
+  })
+
   it("fills the store name onto the earlier Rakuten entry", () => {
     const usage = capture(RAKUTEN_PACKAGE, "カードのご利用がありました\nご利用金額 1,280円", 1_700_000_000_000)
     const detail = capture(

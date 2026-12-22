@@ -26,4 +26,11 @@ describe("paymentsFromPayPayCsv", () => {
   it("rejects a file that is not a PayPay history export", () => {
     expect(() => paymentsFromPayPayCsv("日付,金額\n2024/06/03,100", [], new Set())).toThrow(/PayPay/)
   })
+
+  it("leaves a payment uncategorized when その他 is gone and no rule matches", () => {
+    const imported = paymentsFromPayPayCsv(csv, [], new Set(), [
+      { id: "食費", name: "食費", color: "#eea48c", order: 0 },
+    ])
+    expect(imported.entries[0]?.category).toBeNull()
+  })
 })

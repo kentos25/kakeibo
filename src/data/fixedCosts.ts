@@ -3,8 +3,12 @@ import type { Category, Entry, FixedCost } from "./types.ts"
 
 export const FIXED_REPEAT_MESSAGE = "来月以降も毎月この金額が入ります。やめるときは分類を変えてください。"
 
-export function repeatsFromFixedTag(entry: Pick<Entry, "source" | "direction">, category: Category): boolean {
-  return category === "固定費" && entry.direction === "expense" && entry.source !== "fixed"
+export function repeatsFromFixedTag(
+  entry: Pick<Entry, "source" | "direction">,
+  category: Category,
+  fixedId = "固定費",
+): boolean {
+  return category === fixedId && entry.direction === "expense" && entry.source !== "fixed"
 }
 
 export function isRepeatingSource(entry: Entry, costs: FixedCost[]): boolean {
@@ -54,8 +58,9 @@ export function enrollFixedCost(
   entry: Entry,
   today = new Date(),
   createId: () => string = () => crypto.randomUUID(),
+  fixedId = "固定費",
 ): FixedCost[] {
-  if (!repeatsFromFixedTag(entry, entry.category ?? "その他") || entry.category !== "固定費" || entry.status !== "confirmed") {
+  if (!repeatsFromFixedTag(entry, entry.category ?? "", fixedId) || entry.category !== fixedId || entry.status !== "confirmed") {
     return costs
   }
   const current = monthKey(today)
@@ -101,13 +106,13 @@ export function skipFixedMonth(costs: FixedCost[], costId: string, month: string
   })
 }
 
-function generatedEntry(cost: FixedCost, month: string, id: string): Entry {
+function generatedEntry(cost: FixedCost, month: string, id: string, fixedId: string): Entry {
   return {
     id,
     amount: cost.amount,
     direction: "expense",
     method: cost.method,
-    category: "固定費",
+    category: fixedId,
     suggestedCategory: null,
     merchant: cost.name,
     memo: "",
@@ -125,6 +130,7 @@ export function syncFixedEntries(
   costs: FixedCost[],
   today = new Date(),
   createId: () => string = () => crypto.randomUUID(),
+  fixedId = "固定費",
 ): Entry[] {
   const next = entries.map((entry) => ({ ...entry, fixedCustomized: entry.fixedCustomized === true }))
   const current = monthKey(today)
@@ -135,7 +141,7 @@ export function syncFixedEntries(
       const externalId = fixedExternalId(cost.id, month)
       const index = next.findIndex((entry) => entry.externalId === externalId)
       if (index === -1) {
-        next.push(generatedEntry(cost, month, createId()))
+        next.push(generatedEntry(cost, month, createId(), fixedId))
         continue
       }
       const existing = next[index]
@@ -145,7 +151,7 @@ export function syncFixedEntries(
         amount: cost.amount,
         merchant: cost.name,
         method: cost.method,
-        category: "固定費",
+        category: fixedId,
         occurredAt: occurredOnDay(month, cost.day),
       }
     }

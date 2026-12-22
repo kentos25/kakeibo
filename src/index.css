@@ -14,13 +14,6 @@
   --danger: #8f2d2d;
   --close: #a89e90;
   --mark: #d32f2f;
-  --cat-food: #eea48c;
-  --cat-daily: #7ec9b0;
-  --cat-transit: #86bfe6;
-  --cat-social: #eba0c4;
-  --cat-hobby: #b8a4de;
-  --cat-fixed: #ebc97a;
-  --cat-other: #a8b6c4;
   font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-height: 1.5;
   font-size: 16px;
@@ -42,13 +35,6 @@
     --danger: #ffb4b4;
     --close: #c8c0b6;
     --mark: #ff5c5c;
-    --cat-food: var(--fill);
-    --cat-daily: var(--fill);
-    --cat-transit: var(--fill);
-    --cat-social: var(--fill);
-    --cat-hobby: var(--fill);
-    --cat-fixed: var(--fill);
-    --cat-other: var(--fill);
   }
 }
 
@@ -91,6 +77,10 @@ main {
   max-width: 40rem;
   margin: 0 auto;
   padding: 16px 16px calc(128px + env(safe-area-inset-bottom));
+}
+
+main.data-main {
+  padding: calc(10px + env(safe-area-inset-top)) 12px calc(64px + env(safe-area-inset-bottom));
 }
 
 .panel, .card, .banner, .entry-form { display: grid; gap: 12px; }
@@ -280,7 +270,7 @@ main {
 }
 
 @media (prefers-color-scheme: dark) {
-  .primary, .export {
+  .primary, .export, .category-edit-list .primary, .category-add .primary {
     background: var(--fill);
     color: var(--on-fill);
     border-color: transparent;
@@ -321,14 +311,17 @@ main {
 
 .bars li {
   display: grid;
-  grid-template-columns: 3em minmax(0, 1fr);
+  grid-template-columns: minmax(3em, 6em) minmax(0, 1fr);
   column-gap: 8px;
   align-items: center;
 }
 
 .bar-label {
   display: inline-block;
-  width: 3em;
+  max-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bars strong {
@@ -357,20 +350,17 @@ main {
   overflow: hidden;
 }
 
-.track[data-category="食費"],
-.entries li[data-category="食費"] { --cat: var(--cat-food); }
-.track[data-category="日用品"],
-.entries li[data-category="日用品"] { --cat: var(--cat-daily); }
-.track[data-category="交通"],
-.entries li[data-category="交通"] { --cat: var(--cat-transit); }
-.track[data-category="交際"],
-.entries li[data-category="交際"] { --cat: var(--cat-social); }
-.track[data-category="趣味"],
-.entries li[data-category="趣味"] { --cat: var(--cat-hobby); }
-.track[data-category="固定費"],
-.entries li[data-category="固定費"] { --cat: var(--cat-fixed); }
-.track[data-category="その他"],
-.entries li[data-category="その他"] { --cat: var(--cat-other); }
+.track[data-category]:not([data-category=""]),
+.entries li[data-category]:not([data-category=""]) {
+  --cat: var(--cat-color, var(--accent));
+}
+
+@media (prefers-color-scheme: dark) {
+  .track[data-category]:not([data-category=""]),
+  .entries li[data-category]:not([data-category=""]) {
+    --cat: var(--fill);
+  }
+}
 
 .bar-fill {
   display: block;
@@ -758,6 +748,179 @@ select {
 .field input, .field select { width: 100%; }
 
 .file input { display: block; max-width: 100%; }
+
+.category-edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.category-edit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.category-edit-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.category-edit-list button,
+.category-add button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.category-edit-list .primary,
+.category-add .primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.category-edit-list .quiet {
+  background: transparent;
+}
+
+.category-edit-list .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+.category-edit-form,
+.category-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  flex: 1;
+}
+
+.category-edit-form input,
+.category-add input {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 6px 10px;
+  min-width: 8rem;
+  flex: 1;
+}
+
+.category-add .field {
+  flex: 1;
+}
+
+.data-panel {
+  gap: 8px;
+}
+
+.data-panel .card {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.data-panel .card p {
+  margin: 0;
+}
+
+.data-panel .hint,
+.data-panel .card p {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.data-panel .category-edit-list {
+  gap: 4px;
+}
+
+.data-panel .category-edit-list li {
+  gap: 6px;
+}
+
+.data-panel .category-edit-list button,
+.data-panel .category-add button,
+.data-panel .category-edit-form input,
+.data-panel .category-add input {
+  min-height: 32px;
+}
+
+.data-panel .category-edit-list .icon-btn {
+  width: 32px;
+  min-width: 32px;
+}
+
+.data-panel .category-add {
+  flex-wrap: nowrap;
+}
+
+.data-csv-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.data-csv-actions .file,
+.data-csv-actions .export {
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.data-csv-actions .file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.data-csv-actions .file {
+  position: relative;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.data-csv-actions .export {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  .data-csv-actions .file {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .data-csv-actions .export {
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: transparent;
+  }
+}
 
 nav {
   position: fixed;

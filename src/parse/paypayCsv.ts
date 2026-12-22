@@ -1,4 +1,5 @@
-import type { CsvImportResult, Entry, MerchantRule } from "../data/types.ts"
+import { DEFAULT_CATEGORIES, fallbackCategoryId } from "../data/categories.ts"
+import type { CategoryTag, CsvImportResult, Entry, MerchantRule } from "../data/types.ts"
 import { suggestCategory } from "../data/rules.ts"
 import { columnIndex, parseCsv, yenCell } from "./csv.ts"
 
@@ -35,6 +36,7 @@ export function paymentsFromPayPayCsv(
   text: string,
   rules: MerchantRule[],
   existingExternalIds: ReadonlySet<string>,
+  categories: CategoryTag[] = DEFAULT_CATEGORIES,
 ): PayPayCsvImport {
   const rows = parseCsv(text)
   if (rows.length === 0) throw new Error("CSVが空です")
@@ -74,7 +76,7 @@ export function paymentsFromPayPayCsv(
       continue
     }
     seen.add(externalId)
-    const category = suggestCategory(rules, "paypay", merchant) ?? "その他"
+    const category = suggestCategory(rules, "paypay", merchant) ?? fallbackCategoryId(categories)
     entries.push({
       id: crypto.randomUUID(),
       amount,

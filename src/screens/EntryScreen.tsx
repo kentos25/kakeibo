@@ -1,37 +1,45 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { categoryColor, isFixedCategory, sortCategories } from "../data/categories.ts"
 import { FIXED_REPEAT_MESSAGE } from "../data/fixedCosts.ts"
 import type { ManualInput } from "../data/repository.ts"
 import { suggestCategory } from "../data/rules.ts"
-import type { Category, MerchantRule, Method } from "../data/types.ts"
-import { CATEGORIES, isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
+import type { Category, CategoryTag, MerchantRule, Method } from "../data/types.ts"
+import { isCategory, METHOD_LABEL, METHODS } from "../data/types.ts"
 import { normalizeDigits } from "../parse/money.ts"
 
 const MAX_AMOUNT_DIGITS = 7
 
 type Props = {
   rules: MerchantRule[]
+  categories: CategoryTag[]
   busy: boolean
   onHome: () => void
   onSave: (input: ManualInput, saved: () => void) => void
 }
 
-export function EntryScreen({ rules, busy, onHome, onSave }: Props) {
+export function EntryScreen({ rules, categories, busy, onHome, onSave }: Props) {
+  const ordered = sortCategories(categories)
+  const fallback = ordered[0]?.id ?? ""
   const [amount, setAmount] = useState(0)
   const [method, setMethod] = useState<Method>("cash")
-  const [category, setCategory] = useState<Category>("食費")
+  const [category, setCategory] = useState<Category>(fallback)
   const [merchant, setMerchant] = useState("")
   const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (!isCategory(category, categories) && fallback) setCategory(fallback)
+  }, [categories, category, fallback])
 
   function chooseMethod(next: Method) {
     setMethod(next)
     const suggested = suggestCategory(rules, next, merchant)
-    if (suggested) setCategory(suggested)
+    if (suggested && isCategory(suggested, ordered)) setCategory(suggested)
   }
 
   function changeMerchant(value: string) {
     setMerchant(value)
     const suggested = suggestCategory(rules, method, value)
-    if (suggested) setCategory(suggested)
+    if (suggested && isCategory(suggested, ordered)) setCategory(suggested)
   }
 
   function changeAmount(value: string) {
@@ -41,8 +49,8 @@ export function EntryScreen({ rules, busy, onHome, onSave }: Props) {
   }
 
   function save() {
-    if (amount <= 0) return
-    if (category === "固定費" && !window.confirm(FIXED_REPEAT_MESSAGE)) return
+    if (amount <= 0 || !isCategory(category, ordered)) return
+    if (isFixedCategory(ordered, category) && !window.confirm(FIXED_REPEAT_MESSAGE)) return
     onSave({ amount, method, category, merchant }, () => {
       setAmount(0)
       setMerchant("")
@@ -89,23 +97,27 @@ export function EntryScreen({ rules, busy, onHome, onSave }: Props) {
         </label>
         <label className="field">
           分類
-          <span className="cat-dot" data-category={category}>
+          <span
+            className="cat-dot"
+            data-category={category}
+            style={category ? { ["--cat-color" as string]: categoryColor(ordered, category) } : undefined}
+          >
             <select
               value={category}
               onChange={(event) => {
                 const next = event.target.value
-                if (isCategory(next)) setCategory(next)
+                if (isCategory(next, ordered)) setCategory(next)
               }}
             >
-              {CATEGORIES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {ordered.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
                 </option>
               ))}
             </select>
           </span>
         </label>
-        <button type="submit" className="primary" disabled={busy || amount <= 0}>
+        <button type="submit" className="primary" disabled={busy || amount <= 0 || !category}>
           記録する
         </button>
         {saved ? (

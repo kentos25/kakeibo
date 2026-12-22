@@ -1,8 +1,9 @@
 import { parsePayPayNotification } from "../parse/paypayNotification.ts"
 import { PAYPAY_PACKAGE, RAKUTEN_PACKAGE } from "../parse/packages.ts"
 import { parseRakutenNotification } from "../parse/rakutenNotification.ts"
+import { DEFAULT_CATEGORIES, fixedCategoryId } from "./categories.ts"
 import { suggestCategory } from "./rules.ts"
-import type { CapturedNotification, Category, Entry, MerchantRule } from "./types.ts"
+import type { CapturedNotification, Category, CategoryTag, Entry, MerchantRule } from "./types.ts"
 
 const SAME_AMOUNT_WINDOW_MS = 5 * 60 * 1000
 const DUPLICATE_WINDOW_MS = 2 * 60 * 1000
@@ -39,9 +40,14 @@ function recentCardEntry(entries: Entry[], amount: number, occurredAt: string): 
   )
 }
 
-function categoryForCapture(rules: MerchantRule[], method: Entry["method"], merchant: string): Category | null {
+function categoryForCapture(
+  rules: MerchantRule[],
+  method: Entry["method"],
+  merchant: string,
+  categories: CategoryTag[],
+): Category | null {
   const suggested = suggestCategory(rules, method, merchant)
-  if (!suggested || suggested === "固定費") return null
+  if (!suggested || suggested === fixedCategoryId(categories)) return null
   return suggested
 }
 
@@ -53,6 +59,7 @@ function entryFromCapture(input: {
   occurredAt: string
   externalId: string
   rules: MerchantRule[]
+  categories: CategoryTag[]
 }): Entry {
   const suggested = suggestCategory(input.rules, input.method, input.merchant)
   return {
@@ -60,7 +67,7 @@ function entryFromCapture(input: {
     amount: input.amount,
     direction: input.direction,
     method: input.method,
-    category: categoryForCapture(input.rules, input.method, input.merchant),
+    category: categoryForCapture(input.rules, input.method, input.merchant, input.categories),
     suggestedCategory: suggested,
     merchant: input.merchant,
     memo: "",
@@ -73,7 +80,14 @@ function entryFromCapture(input: {
   }
 }
 
-function attachRakutenDetail(entries: Entry[], amount: number, merchant: string, occurredAt: string, rules: MerchantRule[]): boolean {
+function attachRakutenDetail(
+  entries: Entry[],
+  amount: number,
+  merchant: string,
+  occurredAt: string,
+  rules: MerchantRule[],
+  categories: CategoryTag[],
+): boolean {
   const time = Date.parse(occurredAt)
   const target = entries
     .filter(
@@ -89,11 +103,16 @@ function attachRakutenDetail(entries: Entry[], amount: number, merchant: string,
   if (!target) return false
   target.merchant = merchant
   target.suggestedCategory = suggestCategory(rules, "card", merchant)
-  if (!target.category) target.category = categoryForCapture(rules, "card", merchant)
+  if (!target.category) target.category = categoryForCapture(rules, "card", merchant, categories)
   return true
 }
 
-export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures: CapturedNotification[]): Entry[] {
+export function applyCaptures(
+  entries: Entry[],
+  rules: MerchantRule[],
+  captures: CapturedNotification[],
+  categories: CategoryTag[] = DEFAULT_CATEGORIES,
+): Entry[] {
   const next = entries.map((entry) => ({ ...entry }))
   const ordered = [...captures].sort((a, b) => a.postedAt - b.postedAt)
 
@@ -103,7 +122,7 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
       if (!parsed) continue
       const externalId = parsed.externalId ?? fallbackId("paypay", parsed.amount, parsed.merchant, capture.postedAt)
       if (hasExternalId(next, externalId)) continue
-      const entry = entryFromCapture({ ...parsed, method: "paypay", externalId, rules })
+      const entry = entryFromCapture({ ...parsed, method: "paypay", externalId, rules, categories })
       next.push(entry)
       flagSameAmount(next, entry)
       continue
@@ -112,7 +131,7 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
     if (capture.packageName !== RAKUTEN_PACKAGE) continue
     const parsed = parseRakutenNotification(capture)
     if (!parsed) continue
-    if (parsed.kind === "detail" && parsed.merchant && attachRakutenDetail(next, parsed.amount, parsed.merchant, parsed.occurredAt, rules)) {
+    if (parsed.kind === "detail" && parsed.merchant && attachRakutenDetail(next, parsed.amount, parsed.merchant, parsed.occurredAt, rules, categories)) {
       continue
     }
     const externalId = fallbackId("rakuten", parsed.amount, parsed.merchant, capture.postedAt)
@@ -125,6 +144,7 @@ export function applyCaptures(entries: Entry[], rules: MerchantRule[], captures:
       occurredAt: parsed.occurredAt,
       externalId,
       rules,
+      categories,
     })
     next.push(entry)
     flagSameAmount(next, entry)
